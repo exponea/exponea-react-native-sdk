@@ -58,7 +58,7 @@ The SDK now tracks push notification tokens and opens only through the `Exponea.
 
 ## Update from version 2.x.x to 3.x.x
 
-Version 3.0.0 is a major release that rewrites the SDK to use React Native's [TurboModules](https://reactnative.dev/docs/turbo-modules) architecture. The public API is almost fully compatible with version 2.x.x, with a few breaking changes that may require minor code adjustments. Before upgrading, review the following changes and requirements.
+Version 3.0.0 is a major release that rewrites the SDK to use React Native's [TurboModules](https://reactnative.dev/docs/the-new-architecture/pillars-turbomodules) architecture. The public API is almost fully compatible with version 2.x.x, with a few breaking changes that may require minor code adjustments. Before upgrading, review the following changes and requirements.
 
 ### 1. TurboModules (New Architecture) requirement
 

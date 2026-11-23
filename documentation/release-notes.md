@@ -107,7 +107,7 @@ content:
 #### April 13, 2026
 
 - Breaking:
-  - Complete SDK rewrite using React Native's [TurboModules](https://reactnative.dev/docs/turbo-modules) architecture. Requires React Native 0.82 or higher and the New Architecture enabled in your app. Refer to the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-from-version-2xx-to-3xx) for migration instructions.
+  - Complete SDK rewrite using React Native's [TurboModules](https://reactnative.dev/docs/the-new-architecture/pillars-turbomodules) architecture. Requires React Native 0.82 or higher and the New Architecture enabled in your app. Refer to the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-from-version-2xx-to-3xx) for migration instructions.
   - `LogLevel.DEBUG` wire value changed from `'DEBUG'` to `'DBG'` to avoid iOS `#define DEBUG` preprocessor conflict. Code using the `LogLevel.DEBUG` enum constant is unaffected; only code that hardcodes the string `'DEBUG'` must be updated.
   - In-app message tracking methods (`trackInAppMessageClick`, `trackInAppMessageClose`, and their `WithoutTrackingConsent` variants) now accept `string | null` instead of `string | undefined` for `buttonText` and `buttonUrl` parameters.
 - Added:
@@ -136,7 +136,7 @@ content:
 #### December 15, 2025
 
 - Added:
-  - Adds documentation for [major push notification updates](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-to-version-230-or-higher), including notification state event as a new token tracking method, Application ID configuration, and migration requirements for the Multiple mobile apps feature.
+  - Adds documentation for major push notification updates, including notification state event as a new token tracking method, Application ID configuration, and migration requirements for the Multiple mobile apps feature.
   - Updates native Android SDK to version 4.8.0.
   - Updates native iOS SDK to version 3.9.0.
   - Updates Example App's application and bundle ID and Firebase Cloud Messaging (FCM)/Huawei Mobile Services (HMS) integration configuration.
@@ -388,7 +388,7 @@ content:
 
 - Features
   - React native upgraded to 0.67
-  - Native Android SDK updated to 3.0.2 - [Android SDK Release notes](https://github.com/exponea/exponea-android-sdk/blob/main/Documentation/RELEASE_NOTES.md)
+  - Native Android SDK updated to 3.0.2 - [Android SDK Release notes](https://github.com/exponea/exponea-android-sdk/blob/main/Documentation/release-notes.md)
   - Native iOS SDK updated to 2.11.2 - [iOS SDK Release notest](https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes#release-notes-for-2112)
   - Gradle 7 support
 - Bug Fixes
@@ -420,12 +420,12 @@ content:
 #### January 08, 2021
 
 - Features
-  - Universal link/App link tracking added. There is some setup required that is described in [documentation](./LINKING.md)
+  - Universal link/App link tracking added. There is some setup required that is described in [documentation](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-links)
 - Bug Fixes
   - Fixed: All user defined data is now forwarded to Javascript when fetching recommendations on iOS
   - **BREAKING CHANGE:**
     The SDK now processes notification open events that start the application on iOS. Before, the app had to running and minimized for the notification to be processed. To respond to notifications that start the application, the SDK needs to run some processing in `application:didFinishLaunchingWithOptions`.
-    `ExponeaAppDelegate` now implements this method where it processes the notification and sets notification center delegate. Your `AppDelegate application:didFinishLaunchingWithOptions` now requires a **call to super** `[super application:application didFinishLaunchingWithOptions:launchOptions];`. Calling `[UNUserNotificationCenter currentNotificationCenter].delegate = self;` is no longer required. See [iOS push notifications documentation](./PUSH_IOS.md) for more details.
+    `ExponeaAppDelegate` now implements this method where it processes the notification and sets notification center delegate. Your `AppDelegate application:didFinishLaunchingWithOptions` now requires a **call to super** `[super application:application didFinishLaunchingWithOptions:launchOptions];`. Calling `[UNUserNotificationCenter currentNotificationCenter].delegate = self;` is no longer required. See [iOS push notifications documentation](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-push-ios) for more details.
 
 ## Release Notes for 0.4.1
 

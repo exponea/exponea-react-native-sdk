@@ -15,7 +15,7 @@ The Exponea React Native SDK can be installed in your app using [yarn](https://y
 
 > ❗️Warning
 >
-> **SDK version 3.0.0 and higher** requires React Native's [New Architecture (TurboModules)](https://reactnative.dev/docs/turbo-modules). If your app still uses the old architecture (JavaScript Bridge), you must migrate before upgrading. Refer to the [React Native New Architecture migration guide](https://reactnative.dev/docs/new-architecture-intro) and the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-from-version-2xx-to-3xx) for details.
+> **SDK version 3.0.0 and higher** requires React Native's [New Architecture (TurboModules)](https://reactnative.dev/docs/the-new-architecture/pillars-turbomodules). If your app still uses the old architecture (JavaScript Bridge), you must migrate before upgrading. Refer to the [React Native New Architecture migration guide](https://reactnative.dev/docs/new-architecture-intro) and the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-from-version-2xx-to-3xx) for details.
 
 The SDK is compatible with React Native 0.83.0 - 0.87.0 and requires Node.js `^22.13.0`, `^24.3.0`, or `>=26.0.0`.
 
@@ -161,7 +161,7 @@ Exponea.configure({
 > 📘  Note
 >
 > - For details on JWT authentication, see [SDK auth token authorization](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-authorization#sdk-auth-token-authorization).
-> - For an overview of event stream setup, see [configure React Native SDK with JWT authentication](https://documentation.bloomreach.com/data-hub/docs/configure-react-native-sdk-with-jwt-authentication) in the {user.dh} documentation.
+> - For an overview of event stream setup, see [configure React Native SDK with JWT authentication](https://documentation.bloomreach.com/data-hub/docs/mobile-sdks-for-data-hub) in the {user.dh} documentation.
 
 ### Initialize with customer identity
 

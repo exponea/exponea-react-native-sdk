@@ -145,8 +145,10 @@ await Exponea.stopIntegration();
 // Later, when your application initializes the SDK again:
 Exponea.registerSegmentationDataCallback(segmentCallbackInstance);
 await Exponea.configure(configuration);
+```
 
 If stopIntegration() is rejected, for example because the SDK isn't initialized, the registered callbacks stay active.
+
 
 ### Listen to multiple segmentation categories
 
