@@ -1,27 +1,15 @@
 import UIKit
 import React
-import React_RCTAppDelegate
-import ReactAppDependencyProvider
 import ExponeaSDK
 import UserNotifications
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-  // React Native is started from SceneDelegate (UIScene lifecycle)
-  var reactNativeDelegate: ReactNativeDelegate?
-  var reactNativeFactory: RCTReactNativeFactory?
-
+  // React Native is created and started in SceneDelegate (UIScene lifecycle)
   func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
-    let delegate = ReactNativeDelegate()
-    let factory = RCTReactNativeFactory(delegate: delegate)
-    delegate.dependencyProvider = RCTAppDependencyProvider()
-
-    reactNativeDelegate = delegate
-    reactNativeFactory = factory
-
     // Push notification handling stays on AppDelegate under UIScene
     UNUserNotificationCenter.current().delegate = self
 
@@ -67,25 +55,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     completionHandler([.banner, .list, .sound])
   }
 
-  // MARK: - Universal Links (legacy AppDelegate lifecycle)
+  // MARK: - Universal Links
 
-  /// Legacy path for apps without `UIApplicationSceneManifest`. UIKit doesn't call this for
-  /// system-delivered universal links under UIScene (see SceneDelegate), but the SDK still calls it
-  /// first for universal links opened from in-app messages and content blocks.
-  /// Return `true` once handled, otherwise the SDK falls back to the scene delegate and tracks again.
-  func application(
-    _ application: UIApplication,
-    continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-  ) -> Bool {
-    let tracked = Exponea.shared.handleUniversalLink(userActivity)
-    let linked = RCTLinkingManager.application(
-      application,
-      continue: userActivity,
-      restorationHandler: restorationHandler
-    )
-    return linked || tracked
-  }
+  // There is no application(_:continue:restorationHandler:) here on purpose. UIKit doesn't call it
+  // under UIScene, but the SDK calls it before the scene delegate for the universal links it opens
+  // itself (push notifications, in-app messages, content blocks, App Inbox). On React Native 0.88
+  // and later RCTLinkingManager ignores the AppDelegate call in a UIScene app, so the method would
+  // either keep the link from JavaScript or track the click twice. Without it the SDK delivers
+  // those links to SceneDelegate, which tracks them once and forwards them to React Native.
 
   // MARK: - Custom URL Schemes (legacy AppDelegate lifecycle, see SceneDelegate for UIScene)
 
@@ -99,19 +76,5 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
       open: url,
       options: options
     )
-  }
-}
-
-class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-  override func sourceURL(for bridge: RCTBridge) -> URL? {
-    self.bundleURL()
-  }
-
-  override func bundleURL() -> URL? {
-#if DEBUG
-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
-#else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
-#endif
   }
 }

@@ -123,7 +123,7 @@ The app includes several screens that you can open from the bottom navigation to
 
 > 📘
 >
-> On iOS, the example app uses the UIScene lifecycle. React Native starts from [`SceneDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/SceneDelegate.swift), which also tracks universal links and forwards links to React Native `Linking`. [`AppDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/AppDelegate.swift) handles push notifications.
+> On iOS, the example app uses the UIScene lifecycle. React Native starts from [`SceneDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/SceneDelegate.swift), which also tracks universal links and forwards links to React Native `Linking`. The `Podfile` defines the `RN_0_88_OR_LATER` Swift compilation condition from the installed React Native version. This lets the file contain both the React Native 0.88 start (`connectionOptions:`, `RCTLinkingManager.scene`) and the 0.83 to 0.87 start (`ExponeaSceneHandler.launchOptions(from:)`, `RCTLinkingManager.application`). [`AppDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/AppDelegate.swift) handles push notifications.
 
 Try out the different features in the app, then find the customer profile in the {user.mkg} web app (under `Data & Assets` > `Customers`) to see the properties and events tracked by the SDK.
 
@@ -141,9 +141,15 @@ Once you use `Identify customer` in the app to set the `registered` hard ID (use
 
 ## Expo example app
 
-The repository also includes `example_expo`, a source-only mirror of the example app for Expo SDK 57 development builds. It demonstrates the packaged config plugin. Expo support is experimental. Expo Go isn't supported because the SDK contains native code. For requirements and plugin options, see [Expo support](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo).
+The repository also includes `example_expo`, a source-only mirror of the example app for Expo SDK 58 development builds. It demonstrates the packaged config plugin. Expo support is experimental, and Expo Go isn't supported because the SDK contains native code. For requirements and plugin options, see [Expo support](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo).
 
-The Expo example pins React Native 0.86.3 for Expo SDK 57, and the bare React Native example pins 0.87.0. Keep each app's dependencies aligned with its build setup.
+Both the Expo example (for Expo SDK 58) and the bare React Native example pin React Native 0.88.1. Keep each app's dependencies aligned with its build setup.
+
+To build the bare example against an older React Native version in the supported range:
+
+1. From the repository root, run `yarn test:android-compat <version> --full --keep`. The command pins the example to that version and to the React version it expects, and builds the Android app. On React Native 0.83, it also pins `react-native-screens`, because releases from 4.26 need the 0.84 codegen.
+2. To build the iOS app against the same version, run `pod install` in `example/ios`.
+3. To restore the example afterward, run `git checkout -- example yarn.lock && yarn install`.
 
 After you install the repository dependencies with `yarn`, complete these steps from the repository root:
 

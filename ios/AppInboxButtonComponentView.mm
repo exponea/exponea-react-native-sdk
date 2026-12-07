@@ -33,6 +33,15 @@ using namespace facebook::react;
     return self;
 }
 
+// The native SDK hands out one shared button, hides it in stopIntegration() and
+// shows it again only in the next getAppInboxButton() call. AppInboxButtonView
+// asks for the button when it is created, so a recycled view would keep the
+// hidden button after the SDK is configured again.
++ (BOOL)shouldBeRecycled
+{
+    return NO;
+}
+
 - (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
 {
     const auto &oldViewProps = *std::static_pointer_cast<AppInboxButtonProps const>(_props);

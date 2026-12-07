@@ -1,10 +1,10 @@
-# Expo 57 example
+# Expo 58 example
 
 This is a source-only Expo development-build mirror of `../example`. Expo Go is
 not supported because the Bloomreach SDK contains native modules. Expo support,
 including the SDK's config plugin, is experimental.
 
-This app pins React Native 0.86.3 for Expo SDK 57; `../example` pins 0.87.0
+This app pins React Native 0.88.1 for Expo SDK 58; `../example` pins 0.88.1
 for bare React Native. Run `npx expo install --check` to check Expo dependency
 alignment. See [Expo setup](../documentation/expo.md) for build requirements.
 

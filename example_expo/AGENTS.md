@@ -36,7 +36,7 @@ yarn verify:expo-prebuild                  # assertions on the last prebuild out
 yarn example_expo android                  # or ios; `yarn example_expo start` for later launches
 ```
 
-- `example_expo/jest.config.js` uses the `react-native` preset, the root `jest.setup.js` and the mirrored `__mocks__/react-native-exponea-sdk.js`.
+- `example_expo/jest.config.js` uses `@react-native/jest-preset` (Jest 30), the root `jest.setup.js` and the mirrored `__mocks__/react-native-exponea-sdk.js`.
 - `yarn example_expo typecheck` uses this app's `tsconfig.json`. Root `yarn typecheck` reports the same known errors in `example_expo/` as in `example/`.
 - `verify:expo-prebuild` reads the last prebuild output, so run prebuild first. It hardcodes the expected native dependency coordinates; update it when native SDK pins change.
 

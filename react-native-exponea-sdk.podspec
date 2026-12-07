@@ -21,8 +21,75 @@ Pod::Spec.new do |s|
   s.private_header_files = "ios/**/*.h"
 
   s.dependency "React-Core"
-  s.dependency "ExponeaSDK", "5.1.0"
-  s.dependency "AnyCodable-FlightSchool", "0.4.0"
+  # The native iOS SDK version this wrapper is built against. Native SDK versions newer than 5.1.0
+  # are not published to CocoaPods trunk (read-only since December 2, 2026); the app's Podfile
+  # declares where CocoaPods takes the pods from, see documentation/setup.md.
+  s.dependency "ExponeaSDK", "5.2.0"
+  s.dependency "AnyCodable-FlightSchool", "~> 0.4"
+
+  # Check the app's Podfile for the two mistakes CocoaPods does not explain: native pods without a
+  # source (reported only as a specification that cannot be found) and a native pod left on another
+  # version, which CocoaPods accepts for ExponeaSDK-Notifications although it stops delivery tracking.
+  # React Native's autolinking evaluates this file while the Podfile is still being read, and asking
+  # CocoaPods for the Podfile then would evaluate the Podfile a second time. Use it only once loaded;
+  # CocoaPods evaluates this file again when it resolves the pod.
+  podfile = Pod::Config.instance.instance_variable_get(:@podfile) rescue nil
+  if podfile && !$react_native_exponea_sdk_podfile_checked
+    $react_native_exponea_sdk_podfile_checked = true
+    begin
+      native_version = s.attributes_hash["dependencies"]["ExponeaSDK"].first
+      native_git = "https://github.com/exponea/exponea-ios-sdk.git"
+      # Each Podfile line once, under the target that declares it. A target's `dependencies` also
+      # holds the pods it inherits, which would repeat a parent's line for every nested target.
+      native_pods = podfile.target_definition_list.flat_map do |target|
+        where = target.root? ? "The top level of the Podfile" : "Target '#{target.name}'"
+        target.non_inherited_dependencies
+          .select { |d| ["ExponeaSDK", "ExponeaSDK-Notifications"].include?(d.root_name) }
+          .map { |d| [where, d] }
+      end
+
+      # A spec repository other than trunk, such as a company's own, can provide the native pods, and
+      # this file cannot tell whether it does. Ask for the GitHub source only when trunk is the only
+      # place CocoaPods would search.
+      trunk = %r{\A(?:trunk|master|https?://cdn\.cocoapods\.org/?|(?:https://github\.com/|git@github\.com:)CocoaPods/Specs(?:\.git)?/?)\z}i
+      other_spec_repo = podfile.sources.any? { |source| source !~ trunk } ||
+        podfile.plugins.any? { |_, options| options.is_a?(Hash) && options.keys.map(&:to_s).include?("sources") }
+      from_trunk = lambda { |d| d.external_source.nil? && d.podspec_repo.nil? }
+      source_missing = !other_spec_repo &&
+        (native_pods.none? { |_, d| d.root_name == "ExponeaSDK" } || native_pods.any? { |_, d| from_trunk.call(d) })
+
+      if source_missing
+        Pod::UI.warn <<~MESSAGE.strip
+          [react-native-exponea-sdk] Native ExponeaSDK versions newer than 5.1.0 are published on GitHub, not on CocoaPods trunk.
+          Declare the native pods in your Podfile with the version this wrapper requires (#{native_version}).
+          In your app target:
+            pod 'ExponeaSDK', :git => '#{native_git}', :tag => '#{native_version}'
+          In each notification extension target:
+            pod 'ExponeaSDK-Notifications', :git => '#{native_git}', :tag => '#{native_version}'
+        MESSAGE
+      end
+
+      native_pods.each do |where, d|
+        tag = d.external_source && d.external_source[:tag]
+        # A version taken from a spec repository is compared too, unless the message above already
+        # names the lines to write.
+        exact = d.requirement.requirements
+        pinned = exact.first.last if d.external_source.nil? && !source_missing && exact.size == 1 && exact.first.first == "="
+        declared = tag || pinned
+        next if declared.nil? || declared.to_s == native_version
+        message = "[react-native-exponea-sdk] #{where} installs #{d.root_name} at #{tag ? "tag" : "version"} '#{declared}', " \
+          "but this wrapper requires #{native_version}. " +
+          (tag ? "Set :tag => '#{native_version}' on that Podfile line." : "Set the version to '#{native_version}' on that Podfile line.")
+        # Only an extension can be left behind: CocoaPods refuses another version of ExponeaSDK itself.
+        if d.root_name == "ExponeaSDK-Notifications"
+          message += " A notification extension on another version silently stops tracking delivered notifications."
+        end
+        Pod::UI.warn message
+      end
+    rescue StandardError
+      # The check only advises. An install must not fail because of it.
+    end
+  end
 
   s.test_spec "Tests" do |test_spec|
     test_spec.source_files = "ios/Tests/*.{swift,m,mm}"

@@ -6,8 +6,10 @@
 # app (and therefore any local build) only ever compiles against one version.
 # Native APIs change between releases, so code that compiles on the newest
 # version can fail on the oldest supported one. This script
-# temporarily pins the example app to the requested version, compiles the SDK
-# module through the example's Gradle project and restores the example again.
+# temporarily pins the example app to the requested version together with the
+# React version that release expects (on 0.83 also react-native-screens, whose
+# newer releases need the 0.84 codegen), compiles the SDK module through the
+# example's Gradle project and restores the example again.
 #
 # Usage:
 #   scripts/check-android-rn-compat.sh                # lowest version of the peer range
@@ -50,9 +52,10 @@ replace_in_file() {
     const fs = require("fs");
     const [file, pattern, replacement] = process.argv.slice(1);
     const before = fs.readFileSync(file, "utf8");
-    const after = before.replace(new RegExp(pattern, "m"), replacement);
-    if (after === before) { console.error(`[rn-compat] Pattern not found in ${file}: ${pattern}`); process.exit(1); }
-    fs.writeFileSync(file, after);
+    const regex = new RegExp(pattern, "m");
+    // A file that already has the target value matches but does not change.
+    if (!regex.test(before)) { console.error(`[rn-compat] Pattern not found in ${file}: ${pattern}`); process.exit(1); }
+    fs.writeFileSync(file, before.replace(regex, replacement));
   ' "$1" "$2" "$3"
 }
 
@@ -83,6 +86,10 @@ fi
 RN_VERSION="$(node -p "const v = JSON.parse(require('fs').readFileSync(0, 'utf8')); Array.isArray(v) ? v[v.length - 1] : v" <<<"$NPM_OUT" 2>/dev/null || true)"
 [ -n "$RN_VERSION" ] && [ "$RN_VERSION" != "undefined" ] || die "No react-native version matches '$REQUESTED' on npm."
 RN_MINOR="$(echo "$RN_VERSION" | cut -d. -f2)"
+# Each React Native release is built against one React version (its peer range's lower bound); the
+# renderer refuses a different one at runtime, so the example's react and react-test-renderer follow it.
+REACT_VERSION="$(npm view "react-native@$RN_VERSION" peerDependencies.react 2>/dev/null | sed -E 's/^[^0-9]*//')"
+[ -n "$REACT_VERSION" ] || die "Could not read the React peer dependency of react-native@$RN_VERSION from npm."
 
 restore() {
   if [ "$KEEP" = 1 ]; then
@@ -96,14 +103,19 @@ restore() {
 }
 trap restore EXIT
 
-log "Pinning example app to React Native $RN_VERSION"
-RN_VERSION="$RN_VERSION" RN_MINOR="$RN_MINOR" node - "$EXAMPLE/package.json" <<'NODE'
+log "Pinning example app to React Native $RN_VERSION and React $REACT_VERSION"
+RN_VERSION="$RN_VERSION" RN_MINOR="$RN_MINOR" REACT_VERSION="$REACT_VERSION" node - "$EXAMPLE/package.json" <<'NODE'
 const fs = require('fs');
 const file = process.argv[2];
 const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
 const version = process.env.RN_VERSION;
 const minor = Number(process.env.RN_MINOR);
+const reactVersion = process.env.REACT_VERSION;
 pkg.dependencies['react-native'] = version;
+pkg.dependencies.react = reactVersion;
+if (pkg.devDependencies['react-test-renderer']) {
+  pkg.devDependencies['react-test-renderer'] = reactVersion;
+}
 for (const name of Object.keys(pkg.devDependencies)) {
   if (!name.startsWith('@react-native/')) continue;
   // @react-native/jest-preset only exists from 0.85; older versions ship the preset inside react-native.
@@ -112,6 +124,11 @@ for (const name of Object.keys(pkg.devDependencies)) {
   } else {
     pkg.devDependencies[name] = version;
   }
+}
+// react-native-screens 4.26 and newer declare native commands with React.ComponentRef, which the
+// 0.83 codegen rejects; keep the example on the last release the 0.83 codegen accepts.
+if (minor < 84 && pkg.dependencies['react-native-screens']) {
+  pkg.dependencies['react-native-screens'] = '4.25.2';
 }
 fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
 NODE

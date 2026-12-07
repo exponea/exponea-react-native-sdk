@@ -91,17 +91,23 @@ Subclass `ExponeaSceneDelegate` from the native iOS SDK and call `super`. It tra
 A React Native app also needs to:
 
 - **Start React Native from the scene.** Create the window from the `UIWindowScene` and start React Native in `scene(_:willConnectTo:options:)` instead of `application(_:didFinishLaunchingWithOptions:)`.
-- **Pass launch options rebuilt from `connectionOptions`.** Under UIScene, the `launchOptions` in `didFinishLaunchingWithOptions` don't contain the launch URL, so `Linking.getInitialURL()` returns `null` on cold launch. Use `ExponeaSceneHandler.launchOptions(from:)` to rebuild them.
+- **Pass the scene's `connectionOptions` to React Native.** Under UIScene, the `launchOptions` in `didFinishLaunchingWithOptions` don't contain the launch URL. To make `Linking.getInitialURL()` return the launch URL on cold launch, use the approach for your React Native version. On React Native 0.88 and later, start React Native with `startReactNative(withModuleName:in:connectionOptions:)`. On React Native 0.83 to 0.87, which lack that method, pass `ExponeaSceneHandler.launchOptions(from: connectionOptions)` as `launchOptions` instead.
 - **Forward links to `RCTLinkingManager`.** Pass universal links from `scene(_:continue:)` and custom URL schemes from `scene(_:openURLContexts:)` so the JavaScript `Linking` API receives them.
+- **Remove `application(_:continue:restorationHandler:)` from your `AppDelegate`.** UIKit no longer calls this method, but the SDK calls it before your scene delegate when it opens a universal link itself, from a push notification, in-app message, content block, or App Inbox message. On React Native 0.88 and later, `RCTLinkingManager.application(_:continue:restorationHandler:)` ignores the call in an app that uses UIScene, so a method that returns `true` keeps those links from the JavaScript `Linking` API.
+
+The following `SceneDelegate` follows the React Native 0.88 template. It subclasses `ExponeaSceneDelegate`, so a separate object acts as the React Native factory delegate:
 
 ```swift
 import UIKit
 import React
+import React_RCTAppDelegate
+import ReactAppDependencyProvider
 import ExponeaSDK
-import class react_native_exponea_sdk.ExponeaSceneHandler
 
 class SceneDelegate: ExponeaSceneDelegate {
   var window: UIWindow?
+  var reactNativeDelegate: ReactNativeDelegate?
+  var reactNativeFactory: RCTReactNativeFactory?
 
   override func scene(
     _ scene: UIScene,
@@ -110,35 +116,68 @@ class SceneDelegate: ExponeaSceneDelegate {
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions) // cold launch tracking
 
-    guard let windowScene = scene as? UIWindowScene,
-          let appDelegate = UIApplication.shared.delegate as? AppDelegate,
-          let factory = appDelegate.reactNativeFactory else {
+    guard let windowScene = scene as? UIWindowScene else {
       return
     }
+
+    let delegate = ReactNativeDelegate()
+    delegate.dependencyProvider = RCTAppDependencyProvider()
+    let factory = RCTReactNativeFactory(delegate: delegate)
+    reactNativeDelegate = delegate
+    reactNativeFactory = factory
 
     let window = UIWindow(windowScene: windowScene)
     self.window = window
     factory.startReactNative(
       withModuleName: "YourAppName",
       in: window,
-      launchOptions: ExponeaSceneHandler.launchOptions(from: connectionOptions)
+      connectionOptions: connectionOptions
     )
   }
 
   override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     super.scene(scene, continue: userActivity) // warm launch tracking
-    RCTLinkingManager.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    RCTLinkingManager.scene(scene, continue: userActivity)
   }
 
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-    for context in URLContexts {
-      var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-      if let sourceApplication = context.options.sourceApplication {
-        options[.sourceApplication] = sourceApplication
-      }
-      RCTLinkingManager.application(UIApplication.shared, open: context.url, options: options)
-    }
+    RCTLinkingManager.scene(scene, openURLContexts: URLContexts)
   }
+}
+
+class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
+  override func sourceURL(for bridge: RCTBridge) -> URL? {
+    self.bundleURL()
+  }
+
+  override func bundleURL() -> URL? {
+#if DEBUG
+    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+#else
+    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+#endif
+  }
+}
+```
+
+On React Native 0.83 to 0.87, `startReactNative(withModuleName:in:connectionOptions:)` and the `RCTLinkingManager.scene` methods aren't available. Instead, start React Native with the launch options that `ExponeaSceneHandler` rebuilds, and forward links with the `RCTLinkingManager.application` methods. The factory can live in your `SceneDelegate`, as above, or in your `AppDelegate`:
+
+```swift
+import class react_native_exponea_sdk.ExponeaSceneHandler
+
+// In scene(_:willConnectTo:options:), after super and the window setup:
+factory.startReactNative(
+  withModuleName: "YourAppName",
+  in: window,
+  launchOptions: ExponeaSceneHandler.launchOptions(from: connectionOptions)
+)
+
+// In scene(_:continue:), after super:
+RCTLinkingManager.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+
+// In scene(_:openURLContexts:):
+for context in URLContexts {
+  RCTLinkingManager.application(UIApplication.shared, open: context.url, options: [:])
 }
 ```
 
@@ -164,7 +203,7 @@ Register the scene delegate in your `Info.plist`:
 </dict>
 ```
 
-Keep creating `RCTReactNativeFactory` and handling push notifications in your `AppDelegate`. For a complete implementation, see the example app's [`SceneDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/SceneDelegate.swift) and [`AppDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/AppDelegate.swift).
+Keep handling push notifications in your `AppDelegate`. For a complete implementation, see the example app's [`SceneDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/SceneDelegate.swift) and [`AppDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/AppDelegate.swift). The example app's `SceneDelegate` contains both variants behind the `RN_0_88_OR_LATER` Swift compilation condition. Its `Podfile` defines the condition from the installed React Native version, so the example builds on the whole supported range.
 
 > 📘
 >
@@ -188,7 +227,7 @@ func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 
 > ❗️
 >
-> If your scene delegate implements `scene(_:continue:)` for another reason, such as Handoff, it must still call `super` or `Exponea.shared.handleUniversalLink(_:)`. When your `AppDelegate` doesn't handle universal links, the SDK opens universal links from in-app messages and content blocks by calling your scene delegate's `scene(_:continue:)`. If that method doesn't forward the link to the SDK, the SDK doesn't track the click and the link doesn't open.
+> If your scene delegate implements `scene(_:continue:)` for another reason, such as Handoff, it must still call `super` or `Exponea.shared.handleUniversalLink(_:)`. When your `AppDelegate` doesn't handle universal links, the SDK opens universal links from push notifications, in-app messages, content blocks, and App Inbox messages by calling your scene delegate's `scene(_:continue:)`. If that method doesn't forward the link to the SDK, the SDK doesn't track the click and the link doesn't open.
 
 #### Legacy AppDelegate lifecycle
 
@@ -216,4 +255,4 @@ func application(
 
 > ❗️
 >
-> If you keep this method after you migrate to UIScene, return `true` after your code handles the link. The SDK calls this method first when it opens a universal link from an in-app message or content block. If it returns `false`, the SDK also delivers the link to your scene delegate, which tracks the click a second time.
+> Remove this method when you migrate to UIScene. The SDK calls it before your scene delegate when it opens a universal link itself, from a push notification, in-app message, content block, or App Inbox message. If the method returns `true`, the SDK doesn't deliver the link to your scene delegate. On React Native 0.88 and later, the link then doesn't reach the JavaScript `Linking` API, because `RCTLinkingManager.application(_:continue:restorationHandler:)` ignores the call in an app that uses UIScene. If the method tracks the click and returns `false`, the SDK also delivers the link to your scene delegate, which tracks the click a second time.

@@ -128,6 +128,44 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 }
 `;
 
+// AppDelegate.swift from expo-template-bare-minimum@58. React Native starts in
+// the generated SceneDelegate (ExpoAppSceneDelegate), and the Linking and
+// universal link overrides are gone.
+const EXPO_58_APP_DELEGATE = `internal import Expo
+import React
+import ReactAppDependencyProvider
+
+@main
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+  var window: UIWindow?
+
+  var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
+  var reactNativeFactory: RCTReactNativeFactory?
+
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    let delegate = ReactNativeDelegate()
+    let factory = ExpoReactNativeFactory(delegate: delegate)
+    delegate.dependencyProvider = RCTAppDependencyProvider()
+
+    reactNativeDelegate = delegate
+    reactNativeFactory = factory
+
+    // The window is created and React Native is started by \`SceneDelegate\` under the
+    // scene-based life cycle (required by the iOS 27 SDK).
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  override func bundleURL() -> URL? {
+    return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+  }
+}
+`;
+
 const REGISTER_TOKEN_SUPER =
   'super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)';
 const RECEIVE_PUSH_SUPER =
@@ -135,6 +173,12 @@ const RECEIVE_PUSH_SUPER =
 
 function count(contents: string, expected: string): number {
   return contents.split(expected).length - 1;
+}
+
+// Source of an expression that matches the generated tracking of a universal
+// link activity, which skips an activity it has already tracked.
+function trackedOnce(activity: string): string {
+  return String.raw`if exponeaTrackedUniversalLink !== ${activity} \{\s*exponeaTrackedUniversalLink = ${activity}\s*Exponea\.shared\.handleUniversalLink\(${activity}\)\s*\}`;
 }
 
 // Body of the AppDelegate override that contains the given text.
@@ -273,29 +317,200 @@ describe('Expo config plugin Swift AppDelegate', () => {
     ).replace(/continue: userActivity/g, 'continue: activity');
     const result = modifySwiftAppDelegate(template, {});
     expect(result).toMatch(
-      /restorationHandler: @escaping \(\[UIUserActivityRestoring\]\?\) -> Void\s*\) -> Bool \{\s*Exponea\.shared\.handleUniversalLink\(activity\)\s*let result = RCTLinkingManager/
+      new RegExp(
+        String.raw`restorationHandler: @escaping \(\[UIUserActivityRestoring\]\?\) -> Void\s*\) -> Bool \{\s*${trackedOnce('activity')}\s*let result = RCTLinkingManager`
+      )
     );
   });
 
-  test('warns instead of failing when the universal link override is missing', () => {
-    const { WarningAggregator } = require('@expo/config-plugins');
-    const warn = jest
-      .spyOn(WarningAggregator, 'addWarningIOS')
-      .mockImplementation(() => {});
+  test('tracks universal links in an override that spells the handler with any', () => {
+    const template = EXPO_57_APP_DELEGATE.replace(
+      '([UIUserActivityRestoring]?) -> Void',
+      '([any UIUserActivityRestoring]?) -> Void'
+    );
+    expect(template).not.toBe(EXPO_57_APP_DELEGATE);
+    const result = modifySwiftAppDelegate(template, {});
+    expect(count(result, 'continue userActivity: NSUserActivity')).toBe(1);
+    expect(result).toMatch(
+      new RegExp(
+        String.raw`restorationHandler: @escaping \(\[any UIUserActivityRestoring\]\?\) -> Void\s*\) -> Bool \{\s*${trackedOnce('userActivity')}\s*let result = RCTLinkingManager`
+      )
+    );
+  });
+
+  // An Expo SDK 58 app that brings its own override, written the way Xcode
+  // autocompletes it. The plugin must patch it instead of adding a second one.
+  test('patches an own universal link override that spells the handler with any', () => {
+    const template = EXPO_58_APP_DELEGATE.replace(
+      '\n}\n\nclass ReactNativeDelegate',
+      `
+
+  public override func application(
+    _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    return super.application(application, continue: userActivity, restorationHandler: restorationHandler)
+  }
+}
+
+class ReactNativeDelegate`
+    );
+    expect(template).not.toBe(EXPO_58_APP_DELEGATE);
+    const result = modifySwiftAppDelegate(template, {});
+    expect(count(result, 'continue userActivity: NSUserActivity')).toBe(1);
+    expect(result).toMatch(
+      new RegExp(
+        String.raw`\(\[any UIUserActivityRestoring\]\?\) -> Void\s*\) -> Bool \{\s*${trackedOnce('userActivity')}\s*return super\.application`
+      )
+    );
+    expect(
+      count(
+        result,
+        'private weak var exponeaTrackedUniversalLink: NSUserActivity?'
+      )
+    ).toBe(1);
+  });
+
+  test('leaves a universal link override it cannot read and warns', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const template = removeAppDelegateMethod(
-        EXPO_57_APP_DELEGATE,
-        'continue userActivity'
+      const template = EXPO_57_APP_DELEGATE.replace(
+        'restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void',
+        'restorationHandler: @escaping RestorationHandler'
       );
+      expect(template).not.toBe(EXPO_57_APP_DELEGATE);
       const result = modifySwiftAppDelegate(template, {});
-      expect(result).not.toContain('handleUniversalLink');
+      expect(count(result, 'continue userActivity: NSUserActivity')).toBe(1);
+      expect(result).not.toContain('Exponea.shared.handleUniversalLink(');
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(
-        'react-native-exponea-sdk',
-        expect.stringContaining('application(_:continue:restorationHandler:)')
+        expect.stringContaining('Exponea.shared.handleUniversalLink(_:)')
       );
+      // On Expo SDK 58 a link that the SDK opens itself reaches the method
+      // twice, so the warning has to give the lines the plugin generates, with
+      // their guard, and not a bare handleUniversalLink call.
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(new RegExp(trackedOnce('userActivity')))
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'private weak var exponeaTrackedUniversalLink: NSUserActivity?'
+        )
+      );
+      // The rest of the AppDelegate is still patched.
+      expect(result).toContain('Exponea.shared.handlePushNotificationToken(');
     } finally {
       warn.mockRestore();
     }
+  });
+
+  test('does not warn when it patches or adds the universal link override', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      modifySwiftAppDelegate(EXPO_57_APP_DELEGATE, {});
+      modifySwiftAppDelegate(EXPO_58_APP_DELEGATE, {});
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('adds the universal link override when the template has none', () => {
+    const template = removeAppDelegateMethod(
+      EXPO_57_APP_DELEGATE,
+      'continue userActivity'
+    );
+    const result = modifySwiftAppDelegate(template, {});
+    expect(count(result, 'continue userActivity: NSUserActivity')).toBe(1);
+    expect(result).toMatch(
+      new RegExp(
+        String.raw`restorationHandler: @escaping \(\[UIUserActivityRestoring\]\?\) -> Void\s*\) -> Bool \{\s*${trackedOnce('userActivity')}\s*let result = RCTLinkingManager\.application\(application, continue: userActivity, restorationHandler: restorationHandler\)\s*return super\.application\(application, continue: userActivity, restorationHandler: restorationHandler\) \|\| result\s*\}`
+      )
+    );
+  });
+
+  describe('Expo SDK 58 template', () => {
+    // ExpoAppSceneDelegate forwards cold-launch (willConnectTo) and warm-launch
+    // (scene continue) user activities to the app delegate's override, so the
+    // plugin has to provide it.
+    test('adds a tracked universal link override with the SDK 57 body', () => {
+      const result = modifySwiftAppDelegate(EXPO_58_APP_DELEGATE, {});
+      const override = appDelegateMethod(
+        result,
+        'continue userActivity: NSUserActivity'
+      );
+      expect(result).toContain(
+        'public override func application(\n    _ application: UIApplication,\n    continue userActivity: NSUserActivity,'
+      );
+      expect(override).toMatch(
+        new RegExp(
+          String.raw`\{\s*${trackedOnce('userActivity')}\s*let result = RCTLinkingManager`
+        )
+      );
+      expect(override).toContain(
+        'return super.application(application, continue: userActivity, restorationHandler: restorationHandler) || result'
+      );
+      expect(count(result, 'Exponea.shared.handleUniversalLink(')).toBe(1);
+    });
+
+    // The native SDK passes a link it opens itself to the override and, when
+    // the override returns false, to the scene delegate. ExpoAppSceneDelegate
+    // forwards that activity to the override again.
+    test('tracks an activity that reaches the override twice only once', () => {
+      const result = modifySwiftAppDelegate(EXPO_58_APP_DELEGATE, {});
+      const override = appDelegateMethod(
+        result,
+        'continue userActivity: NSUserActivity'
+      );
+      const tracking = override.indexOf(
+        'Exponea.shared.handleUniversalLink(userActivity)'
+      );
+      const guard = override.indexOf(
+        'if exponeaTrackedUniversalLink !== userActivity {'
+      );
+      expect(guard).toBeGreaterThan(-1);
+      expect(guard).toBeLessThan(tracking);
+      expect(tracking).toBeLessThan(override.indexOf('let result ='));
+      // Held weakly, so a later activity is never compared with a released one.
+      expect(
+        count(
+          result,
+          '\n  private weak var exponeaTrackedUniversalLink: NSUserActivity?\n'
+        )
+      ).toBe(1);
+    });
+
+    test('patches push handling on the scene-based template', () => {
+      const result = modifySwiftAppDelegate(EXPO_58_APP_DELEGATE, {});
+      expect(result).toContain(
+        'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider, UNUserNotificationCenterDelegate {'
+      );
+      expect(result).toMatch(
+        /didFinishLaunchingWithOptions launchOptions: \[UIApplication\.LaunchOptionsKey: Any\]\? = nil\s*\) -> Bool \{\s*UNUserNotificationCenter\.current\(\)\.delegate = self/
+      );
+      expect(count(result, REGISTER_TOKEN_SUPER)).toBe(1);
+      expect(count(result, RECEIVE_PUSH_SUPER)).toBe(1);
+      expect(
+        count(
+          result,
+          'Exponea.shared.handlePushNotificationToken(deviceToken: deviceToken)'
+        )
+      ).toBe(1);
+      // The template already imports React, which provides RCTLinkingManager.
+      expect(count(result, 'import React\n')).toBe(1);
+    });
+
+    test('is idempotent', () => {
+      const once = modifySwiftAppDelegate(EXPO_58_APP_DELEGATE, {});
+      expect(modifySwiftAppDelegate(once, {})).toBe(once);
+    });
+
+    test('adds the React import when a customised AppDelegate lacks it', () => {
+      const template = EXPO_58_APP_DELEGATE.replace('import React\n', '');
+      const result = modifySwiftAppDelegate(template, {});
+      expect(count(result, 'import React\n')).toBe(1);
+    });
   });
 
   test('installs the notification delegate at the start of didFinishLaunching', () => {
@@ -759,18 +974,37 @@ describe('Expo config plugin native pins', () => {
     );
   });
 
-  test('pins the extension pods to the core SDK version of the podspec', () => {
+  const gitSource = 'https://github.com/exponea/exponea-ios-sdk.git';
+
+  test('takes the native pods from the SDK repository at the podspec version', () => {
     const version = plugin._test.getNativeIosSdkVersion();
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
-    // The bare example pins its extensions to the same version.
+    const appPod = plugin._test.nativeIosSdkPodLine('ExponeaSDK', version);
+    const extensionPod = plugin._test.nativeIosSdkPodLine(
+      'ExponeaSDK-Notifications',
+      version
+    );
+    expect(appPod).toBe(
+      `pod 'ExponeaSDK', :git => '${gitSource}', :tag => '${version}'`
+    );
+    // The bare example (app target, both extensions) and the setup docs use the
+    // same source and version, so a native bump has to update them together.
     const podfile = fs.readFileSync(
       path.join(root, 'example', 'ios', 'Podfile'),
       'utf-8'
     );
-    expect(podfile).toContain(`pod 'ExponeaSDK-Notifications', '${version}'`);
+    expect(podfile.split(appPod).length - 1).toBe(1);
+    expect(podfile.split(extensionPod).length - 1).toBe(2);
+    for (const doc of ['setup.md', 'push-ios.md', 'version-update.md']) {
+      const contents = fs.readFileSync(
+        path.join(root, 'documentation', doc),
+        'utf-8'
+      );
+      expect(contents).toContain(`:tag => '${version}'`);
+    }
   });
 
-  test('adds a pinned Podfile target once', () => {
+  test('adds the extension pod target once', () => {
     const podfile = "target 'App' do\nend\n";
     const result = plugin._test.addExtensionPodTarget(
       podfile,
@@ -778,7 +1012,7 @@ describe('Expo config plugin native pins', () => {
       '5.0.0'
     );
     expect(result).toBe(
-      "target 'App' do\nend\n\ntarget 'ExponeaNotificationService' do\n  pod 'ExponeaSDK-Notifications', '5.0.0'\nend\n"
+      `target 'App' do\nend\n\ntarget 'ExponeaNotificationService' do\n  pod 'ExponeaSDK-Notifications', :git => '${gitSource}', :tag => '5.0.0'\nend\n`
     );
     expect(
       plugin._test.addExtensionPodTarget(
@@ -787,5 +1021,94 @@ describe('Expo config plugin native pins', () => {
         '5.0.0'
       )
     ).toBe(result);
+  });
+
+  test('adds the ExponeaSDK pod to the app target once', () => {
+    const podfile =
+      "target 'App' do\n  use_expo_modules!\nend\n\ntarget 'ExponeaNotificationService' do\nend\n";
+    const result = plugin._test.addAppTargetNativeSdkPod(
+      podfile,
+      'App',
+      '5.0.0'
+    );
+    expect(result).toBe(
+      `target 'App' do\n  pod 'ExponeaSDK', :git => '${gitSource}', :tag => '5.0.0'\n  use_expo_modules!\nend\n\ntarget 'ExponeaNotificationService' do\nend\n`
+    );
+    expect(plugin._test.addAppTargetNativeSdkPod(result, 'App', '5.0.0')).toBe(
+      result
+    );
+  });
+
+  test('falls back to the first target and leaves a declared pod alone', () => {
+    expect(
+      plugin._test.addAppTargetNativeSdkPod(
+        "target 'Renamed' do\nend\n",
+        'App',
+        '5.0.0'
+      )
+    ).toBe(
+      `target 'Renamed' do\n  pod 'ExponeaSDK', :git => '${gitSource}', :tag => '5.0.0'\nend\n`
+    );
+    const declared =
+      "target 'App' do\n  pod 'ExponeaSDK', :path => '../sdk'\nend\n";
+    expect(
+      plugin._test.addAppTargetNativeSdkPod(declared, 'App', '5.0.0')
+    ).toBe(declared);
+    expect(
+      plugin._test.addAppTargetNativeSdkPod('# no targets\n', 'App', '5.0.0')
+    ).toBe('# no targets\n');
+  });
+
+  test('moves its own native pod lines to the pinned version', () => {
+    const prebuilt = [
+      "target 'App' do",
+      `  pod 'ExponeaSDK', :git => '${gitSource}', :tag => '5.1.0'`,
+      'end',
+      "target 'ExponeaNotificationService' do",
+      `  pod "ExponeaSDK-Notifications", :git => "${gitSource}", :tag => "5.1.0"`,
+      'end',
+      "target 'ExponeaNotificationContent' do",
+      "  pod 'ExponeaSDK-Notifications', '5.1.0'",
+      'end',
+      '',
+    ].join('\n');
+    const synced = plugin._test.syncNativeIosSdkPodLines(prebuilt, '5.2.0');
+    expect(synced).toBe(
+      [
+        "target 'App' do",
+        `  pod 'ExponeaSDK', :git => '${gitSource}', :tag => '5.2.0'`,
+        'end',
+        "target 'ExponeaNotificationService' do",
+        `  pod 'ExponeaSDK-Notifications', :git => '${gitSource}', :tag => '5.2.0'`,
+        'end',
+        "target 'ExponeaNotificationContent' do",
+        `  pod 'ExponeaSDK-Notifications', :git => '${gitSource}', :tag => '5.2.0'`,
+        'end',
+        '',
+      ].join('\n')
+    );
+    expect(plugin._test.syncNativeIosSdkPodLines(synced, '5.2.0')).toBe(synced);
+    // After syncing, the add steps find the lines and targets and add nothing.
+    expect(plugin._test.addAppTargetNativeSdkPod(synced, 'App', '5.2.0')).toBe(
+      synced
+    );
+    expect(
+      plugin._test.addExtensionPodTarget(
+        synced,
+        'ExponeaNotificationService',
+        '5.2.0'
+      )
+    ).toBe(synced);
+  });
+
+  test('leaves native pod lines with another source alone', () => {
+    const custom = [
+      "pod 'ExponeaSDK', :path => '../sdk'",
+      `pod 'ExponeaSDK', :git => '${gitSource}', :commit => 'abc123'`,
+      "pod 'ExponeaSDK-Notifications', :git => 'https://example.com/fork.git', :tag => '5.1.0'",
+      "pod 'ExponeaSDKHelper', '1.0.0'",
+      '',
+    ].join('\n');
+    expect(plugin._test.syncNativeIosSdkPodLines(custom, '5.2.0')).toBe(custom);
   });
 });

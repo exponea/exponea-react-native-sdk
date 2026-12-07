@@ -17,7 +17,7 @@ The Exponea React Native SDK can be installed in your app using [yarn](https://y
 >
 > **SDK version 3.0.0 and higher** requires React Native's [New Architecture (TurboModules)](https://reactnative.dev/docs/the-new-architecture/pillars-turbomodules). If your app still uses the old architecture (JavaScript Bridge), you must migrate before upgrading. Refer to the [React Native New Architecture migration guide](https://reactnative.dev/docs/new-architecture-intro) and the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-from-version-2xx-to-3xx) for details.
 
-The SDK is compatible with React Native 0.83.0 - 0.87.0 and requires Node.js `^22.13.0`, `^24.3.0`, or `>=26.0.0`.
+The SDK is compatible with React Native 0.83.0 - 0.88.x and requires Node.js `^22.13.0`, `^24.3.0`, or `>=26.0.0`.
 
 > ❗️
 >
@@ -43,27 +43,41 @@ Optionally, you can specify version constraints as `react-native-exponea-sdk@<ve
 
 ### iOS setup
 
-> 🚧 Including the native iOS SDK in the npm package is planned for an upcoming release
->
-> On iOS, `pod install` currently downloads the native iOS SDK (`ExponeaSDK`) from CocoaPods trunk. An upcoming release of the Exponea React Native SDK is planned to include the native iOS SDK in the npm package instead.
->
-> CocoaPods trunk becomes read-only on December 2, 2026, and native iOS SDK 5.1.0 is planned to be the last version published there. Native iOS SDK versions already published to CocoaPods stay installable, so your existing builds keep working. Later native iOS SDK versions, including bug fixes and security fixes, won't be published to CocoaPods trunk. To keep receiving them, update to an Exponea React Native SDK version that includes the native iOS SDK when it's released.
->
-> Keep using CocoaPods for the iOS app. Don't add the native iOS SDK through Swift Package Manager, even though the native iOS SDK documentation recommends it for native apps. In a React Native app, it adds a second copy of the SDK, which causes build errors or duplicate classes at runtime.
->
-> For the minimum Xcode version and the `Podfile` changes to plan for, see the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update).
+Expo apps that use the SDK's config plugin skip this section. The plugin adds the pods to the generated `Podfile`. For details, see [Expo support](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo).
 
-To resolve the Exponea SDK dependencies for the iOS app, first `cd` into the `ios` directory in your project:
+The React Native SDK wraps the native iOS SDK (`ExponeaSDK`). CocoaPods trunk has been read-only since December 2, 2026, and native iOS SDK 5.1.0 is the last version published there. Later versions are available only from the [exponea-ios-sdk](https://github.com/exponea/exponea-ios-sdk) GitHub repository, so your `ios/Podfile` must name that source with the `:git` and `:tag` options.
 
-```shell
-cd ios
-```
+> 🚧 Keep using CocoaPods for the native iOS SDK
+>
+> The native iOS SDK documentation describes Swift Package Manager as the only way to install the SDK in native apps, but don't follow those steps in a React Native app. They add a second copy of the SDK, which causes build errors or duplicate classes at runtime.
 
-Then run the following command:
+The SDK doesn't support building the iOS app with React Native's experimental Swift Package Manager integration.
 
-```shell
-pod install
-```
+1. Add the `ExponeaSDK` pod to your app target in `ios/Podfile`, with the native iOS SDK version that your React Native SDK version requires:
+
+   ```ruby
+   target 'YourApp' do
+     pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+     # ...
+   end
+   ```
+
+2. If your app has notification extension targets, add the `ExponeaSDK-Notifications` pod to each of them with the same `:git` and `:tag` options. See [Rich push notifications](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-push-ios#rich-push-notifications).
+
+3. Install the pods:
+
+   ```shell
+   cd ios
+   pod install
+   ```
+
+These steps are the same for every supported React Native version. `pod install` downloads the native iOS SDK with `git`. Every machine that runs it, including your CI, needs access to `github.com`.
+
+> 📘 Which native iOS SDK version to use
+>
+> Each React Native SDK version requires exactly one native iOS SDK version. The snippets in this guide show the version for the latest React Native SDK release, and the [release notes](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-release-notes) name it whenever it changes. If a `:tag` doesn't match the required version, `pod install` either stops with a version conflict or prints a warning that names the target and the version to use.
+
+When you update the React Native SDK, follow [Update the native iOS SDK pods](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-the-native-ios-sdk-pods).
 
 The minimum supported iOS version for the SDK is 15.1. You may need to change the iOS version on the first line of your `ios/Podfile` to `platform :ios, '15.1'`, or higher.
 
@@ -120,12 +134,13 @@ Now that you have installed the SDK in your project, you must import, configure,
 
 > ❗️ Re-initializing after `stopIntegration()` (Android)
 >
-> On Android, `stopIntegration()` clears the locally stored push notification token. After a subsequent `Exponea.configure()` call, the SDK starts without a stored token.  After each re-initialization, your `FirebaseMessagingService.onNewToken` or HMS `onNewToken` callback must call `handleNewToken` with the token your app already holds. For more details, see [Push notification token is missing after `stopIntegration()`](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-push-android#push-notification-token-is-missing-after-stopintegration).
+> On Android, `stopIntegration()` clears the locally stored push notification token. After the next `Exponea.configure()` call, the SDK starts without a stored token. After each re-initialization, your `FirebaseMessagingService.onNewToken` or HMS `onNewToken` callback must call `handleNewToken` with the token your app already holds. For details, see [Push notification token is missing after `stopIntegration()`](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-push-android#push-notification-token-is-missing-after-stopintegration).
 
 `integrationConfig` is the required configuration parameter. For a standard integration, use `ProjectConfig` with `projectToken`, `authorizationToken`, and `baseUrl` (credentials available in the {user.mkg} web app under **Project settings** > **Access management** > **API**). For a {user.dh} [event stream](https://documentation.bloomreach.com/data-hub/docs/event-streams) integration, use `StreamConfig` with `streamId` and an optional `baseUrl` (stream ID available in the {user.dh} app under **Event streams** > select your stream > **Access Security**).
+
 > 📘
 >
-> Refer to [Mobile SDKs API access management](https://documentation.bloomreach.com/engagement/docs/mobile-sdks-api-access-management) for details.
+> For more details, see [Mobile SDKs API access management](https://documentation.bloomreach.com/engagement/docs/mobile-sdks-api-access-management).
 
 Import the SDK:
 
@@ -158,7 +173,7 @@ Exponea.configure({
 }).catch((error) => console.log(error));
 ```
 
-> 📘  Note
+> 📘 Note
 >
 > - For details on JWT authentication, see [SDK auth token authorization](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-authorization#sdk-auth-token-authorization).
 > - For an overview of event stream setup, see [configure React Native SDK with JWT authentication](https://documentation.bloomreach.com/data-hub/docs/mobile-sdks-for-data-hub) in the {user.dh} documentation.
@@ -227,15 +242,9 @@ At this point, the SDK is active and should now be tracking sessions in your app
 ## Expo development builds
 
 Expo support is experimental.
-Expo SDK 57 apps use React Native 0.86.x and require a native development build;
-Expo Go is not supported. The SDK includes a config plugin that replaces the
-custom plugin previously shown here.
+Expo SDK 57 apps use React Native 0.86.x, and Expo SDK 58 apps use 0.88.x. Both require a native development build. Expo Go isn't supported. The SDK includes a config plugin that replaces the custom plugin previously shown here.
 
-Follow [Expo SDK 57 setup](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo)
-to install the package, configure native integration and push notifications,
-build the app, and initialize the SDK. Keep the React Native version aligned
-with Expo SDK 57 rather than selecting another version from the SDK's bare
-React Native support range.
+Follow [Expo setup](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo) to install the package, configure native integration and push notifications, build the app, and initialize the SDK. Keep the React Native version aligned with your Expo SDK. Don't select another version from the SDK's bare React Native support range.
 
 ## Other SDK configuration
 
@@ -247,14 +256,14 @@ The SDK can be further configured by setting additional properties of the `Confi
 
 The SDK supports the following log levels defined in `LogLevel`:
 
-| Log level | Description                                                              |
-| --------- | ------------------------------------------------------------------------ |
-| `OFF`     | Disables all logging                                                     |
-| `ERROR`   | Serious errors or breaking issues                                        |
-| `WARN`    | Warnings and recommendations + `ERROR`                                   |
-| `INFO`    | Informative messages + `WARN` + `ERROR`                                  |
-| `DBG`     | Debugging information + `INFO` + `WARN` + `ERROR`                        |
-| `VERBOSE` | Information about all SDK actions + `DBG` + `INFO` + `WARN` + `ERROR`.   |
+| Log level | Description                                                            |
+| --------- | ---------------------------------------------------------------------- |
+| `OFF`     | Disables all logging                                                   |
+| `ERROR`   | Serious errors or breaking issues                                      |
+| `WARN`    | Warnings and recommendations + `ERROR`                                 |
+| `INFO`    | Informative messages + `WARN` + `ERROR`                                |
+| `DBG`     | Debugging information + `INFO` + `WARN` + `ERROR`                      |
+| `VERBOSE` | Information about all SDK actions + `DBG` + `INFO` + `WARN` + `ERROR`. |
 
 > ❗️Warning
 >

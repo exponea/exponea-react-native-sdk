@@ -31,6 +31,9 @@ const path = require('path');
 
 const IPHONEOS_DEPLOYMENT_TARGET = '15.1';
 const TARGETED_DEVICE_FAMILY = '"1,2"';
+// The native iOS SDK pods are not published to CocoaPods trunk (read-only from
+// December 2, 2026); the Podfile takes them from the SDK's GitHub repository.
+const NATIVE_IOS_SDK_GIT = 'https://github.com/exponea/exponea-ios-sdk.git';
 
 function resolveAppGroup(config, params) {
   if (params.appGroup) return params.appGroup;
@@ -88,9 +91,10 @@ function getNativeAndroidSdkDependency() {
   return match[1];
 }
 
-// The notification extensions must use the ExponeaSDK-Notifications version that
-// matches the core SDK pinned in the podspec. A mismatch doesn't break
-// notification display, but silently stops delivery tracking.
+// The app target's ExponeaSDK pod and the notification extensions'
+// ExponeaSDK-Notifications pods must use the core SDK version pinned in the
+// podspec. A mismatch doesn't break notification display, but silently stops
+// delivery tracking.
 function getNativeIosSdkVersion() {
   const podspec = readFileSync(
     path.resolve(__dirname, 'react-native-exponea-sdk.podspec'),
@@ -105,6 +109,11 @@ function getNativeIosSdkVersion() {
     );
   }
   return match[1];
+}
+
+// Podfile line that installs one of the native SDK pods at the pinned version.
+function nativeIosSdkPodLine(podName, version) {
+  return `pod '${podName}', :git => '${NATIVE_IOS_SDK_GIT}', :tag => '${version}'`;
 }
 
 // Writes a plugin-owned file, but only when its content changes: an unchanged
@@ -495,8 +504,17 @@ const RECEIVE_PUSH_DECLARATION =
   /func application\(\s*_ (\w+): UIApplication,\s*didReceiveRemoteNotification (\w+): \[AnyHashable\s*:\s*Any\],\s*fetchCompletionHandler (\w+): @escaping \(UIBackgroundFetchResult\) -> Void\s*\)\s*\{/;
 const DID_FINISH_LAUNCHING_DECLARATION =
   /func application\(\s*_ (\w+): UIApplication,\s*didFinishLaunchingWithOptions (\w+): \[UIApplication\.LaunchOptionsKey: Any\]\?(?:\s*=\s*nil)?\s*\)\s*-> Bool\s*\{/;
+// The iOS SDK declares the restoration handler's parameter as
+// [any UIUserActivityRestoring]?, which is what Xcode autocompletes; Expo's
+// templates omit the `any`.
 const CONTINUE_ACTIVITY_DECLARATION =
-  /func application\(\s*_ (\w+): UIApplication,\s*continue (\w+): NSUserActivity,\s*restorationHandler(?: \w+)?: @escaping \(\[UIUserActivityRestoring\]\?\) -> Void\s*\)\s*-> Bool\s*\{/;
+  /func application\(\s*_ (\w+): UIApplication,\s*continue (\w+): NSUserActivity,\s*restorationHandler(?: \w+)?: @escaping \(\[(?:any\s+)?UIUserActivityRestoring\]\?\) -> Void\s*\)\s*-> Bool\s*\{/;
+// Any spelling of that method, including the ones the expression above doesn't
+// recognize. A second declaration next to it would not compile.
+const CONTINUE_ACTIVITY_METHOD =
+  /func\s+application\s*\([^)]*?\bcontinue\s+\w+\s*:\s*NSUserActivity\b/;
+// AppDelegate property that holds the universal link activity tracked last.
+const TRACKED_UNIVERSAL_LINK = 'exponeaTrackedUniversalLink';
 
 // With expo-notifications, its NotificationCenterManager owns the
 // UNUserNotificationCenter delegate; Exponea registers as one of its delegates.
@@ -539,6 +557,10 @@ function modifySwiftAppDelegate(contents, { expoNotifications = false } = {}) {
   }
   if (!contents.includes('import ExponeaSDK')) {
     importLines.push('import ExponeaSDK');
+  }
+  // RCTLinkingManager, used by the universal link override added in Step 8.
+  if (!/^\s*(?:\w+ )?import React$/m.test(contents)) {
+    importLines.push('import React');
   }
   if (expoNotifications && !/import ExpoNotifications\b/.test(contents)) {
     // Match the template's access level for the Expo import, if any.
@@ -676,22 +698,74 @@ function modifySwiftAppDelegate(contents, { expoNotifications = false } = {}) {
 
   // Step 8: Track universal-link campaign clicks before Expo and React Native
   // handle the URL. handleUniversalLink ignores activities that aren't universal
-  // links. The template's override returns true for universal links through
-  // RCTLinkingManager, which keeps the native SDK from delivering links it opens
-  // itself a second time through the scene delegate.
+  // links.
+  //
+  // Expo SDK 57 templates contain this override. Expo SDK 58 templates drop it,
+  // but their ExpoAppSceneDelegate still forwards scene user activities (cold
+  // launch in willConnectTo, warm launch in continue) to it, so it is added with
+  // the SDK 57 body. ExpoAppSceneDelegate notifies RCTLinkingManager only when
+  // the app delegate hasn't, so links reach JavaScript once.
+  //
+  // The native SDK passes a universal link it opens itself (push notification,
+  // in-app message, content block, App Inbox) to this override first and to the
+  // scene delegate only when the override returns false. On Expo SDK 57 the
+  // override returns true through RCTLinkingManager. On Expo SDK 58
+  // RCTLinkingManager ignores the app delegate call, so the override returns
+  // false and ExpoAppSceneDelegate forwards the same activity to it again. The
+  // override remembers the activity it tracked last, so that click is tracked
+  // once.
+  //
+  // An override the plugin can't read is left as it is: adding a second one
+  // would break the build. The warning gives the developer the lines the plugin
+  // would have added, with the same guard against tracking a click twice.
   if (!contents.includes('Exponea.shared.handleUniversalLink(')) {
-    const match = CONTINUE_ACTIVITY_DECLARATION.exec(contents);
-    if (match) {
-      const [declaration, , userActivity] = match;
+    const recognized = CONTINUE_ACTIVITY_DECLARATION.test(contents);
+    if (!recognized && CONTINUE_ACTIVITY_METHOD.test(contents)) {
+      WarningAggregator.addWarningIOS(
+        'react-native-exponea-sdk',
+        `AppDelegate.swift has an application(_:continue:restorationHandler:) method that the plugin can't modify, so universal link campaign clicks are not tracked. Add the lines below to track them. A link that the Exponea SDK opens itself can reach that method twice with the same activity, as it does on Expo SDK 58, so call Exponea.shared.handleUniversalLink(_:) only for an activity that wasn't tracked last.
+
+At the start of that method, with the name of its NSUserActivity parameter in place of userActivity:
+
+    if ${TRACKED_UNIVERSAL_LINK} !== userActivity {
+      ${TRACKED_UNIVERSAL_LINK} = userActivity
+      Exponea.shared.handleUniversalLink(userActivity)
+    }
+
+In the AppDelegate class:
+
+    private weak var ${TRACKED_UNIVERSAL_LINK}: NSUserActivity?`
+      );
+    } else {
+      if (!recognized) {
+        contents = insertBeforeAppDelegateEnd(
+          contents,
+          `  public override func application(
+    _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    let result = RCTLinkingManager.application(application, continue: userActivity, restorationHandler: restorationHandler)
+    return super.application(application, continue: userActivity, restorationHandler: restorationHandler) || result
+  }`
+        );
+      }
+      const [declaration, , userActivity] =
+        CONTINUE_ACTIVITY_DECLARATION.exec(contents);
       contents = contents.replace(
         declaration,
         () =>
-          `${declaration}\n    Exponea.shared.handleUniversalLink(${userActivity})`
+          `${declaration}
+    if ${TRACKED_UNIVERSAL_LINK} !== ${userActivity} {
+      ${TRACKED_UNIVERSAL_LINK} = ${userActivity}
+      Exponea.shared.handleUniversalLink(${userActivity})
+    }`
       );
-    } else {
-      WarningAggregator.addWarningIOS(
-        'react-native-exponea-sdk',
-        'AppDelegate.swift has no application(_:continue:restorationHandler:) override, so universal link campaign clicks are not tracked. Add the override and call Exponea.shared.handleUniversalLink(_:) from it.'
+      contents = insertBeforeAppDelegateEnd(
+        contents,
+        `  // The universal link activity tracked last. A link that the Exponea SDK opens
+  // itself reaches application(_:continue:restorationHandler:) twice.
+  private weak var ${TRACKED_UNIVERSAL_LINK}: NSUserActivity?`
       );
     }
   }
@@ -702,13 +776,13 @@ function modifySwiftAppDelegate(contents, { expoNotifications = false } = {}) {
 // ---------------------------------------------------------------------------
 // iOS: Modify AppDelegate.swift
 // ---------------------------------------------------------------------------
-// Expo SDK 57 generates a Swift AppDelegate. The Objective-C AppDelegate APIs
+// Expo SDK 57 and 58 generate a Swift AppDelegate. The Objective-C AppDelegate APIs
 // this plugin used to patch (ExponeaRNAppDelegate, EXAppDelegateWrapper) no
 // longer exist, so an Objective-C AppDelegate is rejected with a clear error.
 function assertSwiftAppDelegate(language) {
   if (language !== 'swift') {
     throw new Error(
-      `[react-native-exponea-sdk] Only a Swift AppDelegate is supported (Expo SDK 57 generates AppDelegate.swift), found ${language}.`
+      `[react-native-exponea-sdk] Only a Swift AppDelegate is supported (Expo SDK 57 and 58 generate AppDelegate.swift), found ${language}.`
     );
   }
 }
@@ -858,10 +932,70 @@ function withExponeaNotificationExtensionXcodeTarget(config, extension) {
   });
 }
 
+// Moves the native SDK pod lines this plugin owns to the pinned version: its own
+// `:git`/`:tag` lines from an earlier prebuild, and the version-only pins that
+// plugin versions before the GitHub source wrote. Without this, a prebuild
+// without `--clean` after an SDK update would keep the previous version. Lines
+// with any other source (for example `:path` or `:commit`) are left alone.
+function syncNativeIosSdkPodLines(contents, version) {
+  const git = NATIVE_IOS_SDK_GIT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const owned = new RegExp(
+    `^([ \\t]*)pod\\s+['"](ExponeaSDK(?:-Notifications)?)['"]\\s*,\\s*` +
+      `(?:['"][^'"\\n]+['"]|:git\\s*=>\\s*['"]${git}['"]\\s*,\\s*:tag\\s*=>\\s*['"][^'"\\n]+['"])[ \\t]*$`,
+    'gm'
+  );
+  return contents.replace(
+    owned,
+    (_line, indent, podName) =>
+      `${indent}${nativeIosSdkPodLine(podName, version)}`
+  );
+}
+
 // Adds the extension's Podfile target unless the Podfile already has one.
 function addExtensionPodTarget(contents, targetName, version) {
   if (contents.includes(`target '${targetName}'`)) return contents;
-  return `${contents}\ntarget '${targetName}' do\n  pod 'ExponeaSDK-Notifications', '${version}'\nend\n`;
+  const pod = nativeIosSdkPodLine('ExponeaSDK-Notifications', version);
+  return `${contents}\ntarget '${targetName}' do\n  ${pod}\nend\n`;
+}
+
+// Adds the ExponeaSDK pod to the app target, right after its `target` line.
+// Expo names that target after the Xcode project; the first target is the
+// fallback. A Podfile that already declares the pod is left alone.
+function addAppTargetNativeSdkPod(contents, targetName, version) {
+  if (/^[ \t]*pod\s+['"]ExponeaSDK['"]/m.test(contents)) return contents;
+  const escaped = String(targetName || '').replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&'
+  );
+  const match =
+    (escaped &&
+      contents.match(new RegExp(`^target ['"]${escaped}['"] do\\n`, 'm'))) ||
+    contents.match(/^target ['"][^'"]+['"] do\n/m);
+  if (!match) return contents;
+  const end = match.index + match[0].length;
+  const pod = nativeIosSdkPodLine('ExponeaSDK', version);
+  return `${contents.slice(0, end)}  ${pod}\n${contents.slice(end)}`;
+}
+
+function withExponeaNativeIosSdkPodfile(config) {
+  return withDangerousMod(config, [
+    'ios',
+    (cfg) => {
+      const podfilePath = path.resolve(
+        cfg.modRequest.platformProjectRoot,
+        'Podfile'
+      );
+      const contents = readFileSync(podfilePath, 'utf-8');
+      const version = getNativeIosSdkVersion();
+      const patched = addAppTargetNativeSdkPod(
+        syncNativeIosSdkPodLines(contents, version),
+        cfg.modRequest.projectName,
+        version
+      );
+      if (patched !== contents) writeFileSync(podfilePath, patched);
+      return cfg;
+    },
+  ]);
 }
 
 function withExponeaNotificationExtensionPodfile(config, extension) {
@@ -873,10 +1007,11 @@ function withExponeaNotificationExtensionPodfile(config, extension) {
         'Podfile'
       );
       const contents = readFileSync(podfilePath, 'utf-8');
+      const version = getNativeIosSdkVersion();
       const patched = addExtensionPodTarget(
-        contents,
+        syncNativeIosSdkPodLines(contents, version),
         extension.targetName,
-        getNativeIosSdkVersion()
+        version
       );
       if (patched !== contents) writeFileSync(podfilePath, patched);
       return cfg;
@@ -924,6 +1059,7 @@ const withExponea = (config, params = {}) => {
     withExponeaAndroidManifest,
     [withExponeaAndroidMessageService, { expoNotifications }],
     [withExponeaAppDelegate, { expoNotifications }],
+    withExponeaNativeIosSdkPodfile,
   ];
 
   if (appGroup) {
@@ -948,6 +1084,7 @@ const withExponea = (config, params = {}) => {
 
 module.exports = withExponea;
 module.exports._test = {
+  addAppTargetNativeSdkPod,
   addExtensionPodTarget,
   assertSwiftAppDelegate,
   ensureNseEmbeddedInAppTarget,
@@ -958,6 +1095,8 @@ module.exports._test = {
   getNativeIosSdkVersion,
   hasExpoNotifications,
   modifySwiftAppDelegate,
+  nativeIosSdkPodLine,
+  syncNativeIosSdkPodLines,
   patchAppBuildGradle,
   resolveAppGroup,
   writeFileIfChanged,

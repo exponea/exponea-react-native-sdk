@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const packageJson = require(path.join(root, 'package.json'));
 
 assert.equal(packageJson.expo, './app.plugin.js');
-assert.equal(packageJson.peerDependencies.expo, '^57.0.0');
+assert.equal(packageJson.peerDependencies.expo, '^57.0.0 || ^58.0.0');
 assert.equal(packageJson.peerDependenciesMeta.expo.optional, true);
 for (const file of ['app.plugin.js', 'plugin']) {
   assert(
@@ -35,8 +35,8 @@ const expoExampleVersion = require(
   path.join(root, 'example_expo', 'package.json')
 ).dependencies.expo;
 assert(
-  /^~57\./.test(expoExampleVersion),
-  `example_expo must use Expo SDK 57, found ${expoExampleVersion}`
+  /^~58\./.test(expoExampleVersion),
+  `example_expo must use Expo SDK 58, found ${expoExampleVersion}`
 );
 
 // The generated native projects are local prebuild output: they may exist on

@@ -3,9 +3,9 @@
 Apply the root guide as well. Paths below are relative to the repository root.
 
 - Native dependency/deployment owners: root podspec, `example/ios/Podfile{,.lock}` and example Xcode project. Ruby tools: `example/Gemfile{,.lock}`.
-- Check the core SDK and both notification-extension pins together.
+- Check the core SDK pin in the podspec, the three `:tag` values in the example Podfile (app target and both notification extensions) and the docs snippets together; the pods come from the `exponea-ios-sdk` GitHub repository, not CocoaPods trunk.
 - The podspec minimum and example deployment target are separate settings. The Expo config plugin sets a third one for its extension targets (`IPHONEOS_DEPLOYMENT_TARGET` in `app.plugin.js`).
-- For Expo apps, the config plugin adds its own notification-extension targets from `plugin/ios/` (with `ExponeaSDK-Notifications` pods pinned to the podspec's `ExponeaSDK` version) and patches the Expo-generated Swift `AppDelegate`. Changes to the `example/ios` extensions or push forwarding don't reach Expo apps; update `plugin/ios/` and `app.plugin.js` separately.
+- For Expo apps, the config plugin adds its own notification-extension targets from `plugin/ios/` (with `ExponeaSDK-Notifications` pods from the SDK's GitHub repository at the podspec's `ExponeaSDK` version), adds the `ExponeaSDK` pod to the app target and patches the Expo-generated Swift `AppDelegate`. Changes to the `example/ios` extensions or push forwarding don't reach Expo apps; update `plugin/ios/` and `app.plugin.js` separately.
 
 ## Commands
 
@@ -70,12 +70,13 @@ xcodebuild -workspace ExponeaExample.xcworkspace -scheme ExponeaExample -configu
   - Custom hooks are main-thread-only; completions return on main.
   - Teardown cancels pending work.
 - Preserve the `_props` and Swift proxy resets in `prepareForRecycle` so identical props reload on remount.
+- `AppInboxButtonComponentView` opts out of recycling (`+shouldBeRecycled` returns `NO`): the native button is one shared instance that `stopIntegration()` hides and only a new `getAppInboxButton()` call shows again.
 - The carousel proxy omits a bottom anchor for native content-height flow.
 - Do not open Safari actions twice when the native SDK handles them.
 - Example scene and push handling:
   - `SceneDelegate` subclasses native `ExponeaSceneDelegate`, calls `super` for link tracking and forwards to React Native.
   - `ExponeaSceneHandler.launchOptions(from:)` restores cold-launch URLs/user activities.
-  - Keep AppDelegate push forwarding and legacy link handling; `linked || tracked` prevents duplicate scene fallback.
+  - Keep AppDelegate push forwarding. Do not add `application(_:continue:restorationHandler:)` to the AppDelegate: the native SDK calls it before the scene delegate for links it opens itself, and from React Native 0.88 `RCTLinkingManager.application` ignores that call in a UIScene app, so the method would lose the link (returning `true`) or track it twice (tracking and returning `false`).
   - `willPresent` chooses foreground presentation without tracking an open.
 - `ExponeaPushHandler.continueUserActivity` delegates once to native `handleUniversalLink` and returns its Boolean. Preserve filtering and completion handlers.
 - Keep static-framework podspec settings conditional, and merge inherited xcconfig/Swift-header/C++ settings.

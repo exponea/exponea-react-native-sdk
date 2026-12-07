@@ -1,3 +1,5 @@
+require 'json'
+
 ENV['RCT_NEW_ARCH_ENABLED'] = '1'
 
 # Resolve react_native_pods.rb with node to allow for hoisting
@@ -19,6 +21,7 @@ end
 target 'ExponeaExample' do
   # Declared before autolinking (which skips already-declared pods) to enable the SDK unit tests in ios/Tests
   pod 'react-native-exponea-sdk', :path => '../..', :testspecs => ['Tests']
+  pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
 
   config = use_native_modules!
 
@@ -35,13 +38,33 @@ target 'ExponeaExample' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # The app's SceneDelegate starts React Native with the scene's connectionOptions and forwards links
+    # through RCTLinkingManager.scene on React Native 0.88 and later. On 0.83 to 0.87, which lack those
+    # APIs, it uses launch options rebuilt by ExponeaSceneHandler and the RCTLinkingManager.application
+    # methods. Define the Swift compilation condition from the installed React Native version.
+    react_native_version = JSON.parse(
+      File.read(File.expand_path(File.join(config[:reactNativePath], 'package.json'), __dir__))
+    )['version']
+    if Gem::Version.new(react_native_version) >= Gem::Version.new('0.88.0')
+      installer.aggregate_targets.each do |aggregate_target|
+        next unless aggregate_target.name == 'Pods-ExponeaExample'
+        aggregate_target.xcconfigs.each do |config_name, config_file|
+          flags = config_file.attributes['OTHER_SWIFT_FLAGS'] || '$(inherited)'
+          unless flags.include?('RN_0_88_OR_LATER')
+            config_file.attributes['OTHER_SWIFT_FLAGS'] = "#{flags} -DRN_0_88_OR_LATER"
+          end
+          config_file.save_as(aggregate_target.xcconfig_path(config_name))
+        end
+      end
+    end
   end
 end
 
 target 'ExampleNotificationService' do
-  pod 'ExponeaSDK-Notifications', '5.1.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
 end
 
 target 'ExampleNotificationContent' do
-  pod 'ExponeaSDK-Notifications', '5.1.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
 end

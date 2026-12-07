@@ -181,15 +181,25 @@ For each extension, follow the instructions in [Notification extensions](https:/
 
 > 🚧
 >
-> The React Native SDK installs the native iOS SDK through CocoaPods. In the native guide, follow the CocoaPods steps instead of the Swift Package Manager steps. Also add `ExponeaSDK-Notifications` to your extension targets in `ios/Podfile`. The native guide recommends migrating to Swift Package Manager, but keep using CocoaPods in a React Native app.
->
-> An upcoming release is planned to include the native iOS SDK in the npm package and to install `ExponeaSDK-Notifications` from there. Updating to that release requires a one-time change to these `Podfile` lines. The [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update) will describe the change.
+> The React Native SDK installs the native iOS SDK through CocoaPods. The native iOS SDK guide has you add `ExponeaSDK-Notifications` through Swift Package Manager. In a React Native app, skip that step and add the pod to your extension targets in `ios/Podfile` instead, as shown below. Don't add the native iOS SDK through Swift Package Manager.
+
+Add the `ExponeaSDK-Notifications` pod to each extension target in `ios/Podfile`. CocoaPods installs it from the SDK's GitHub repository, at the same version as the `ExponeaSDK` pod in your app target:
+
+```ruby
+target 'YourNotificationService' do
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+end
+
+target 'YourNotificationContent' do
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+end
+```
 
 Calling the `ExponeaNotificationContentService.didReceive()` method will enhance the notification body with the image and actions delivered within the `UNNotification` payload. Notification actions shown by `ExponeaNotificationContentService` are registered with configurations to open your application with required information and handle campaign clicks automatically.
 
 > ⚠️ **Important**
 >
-> The `ExponeaSDK-Notifications` pod version must match the core iOS SDK version used by `react-native-exponea-sdk`. CocoaPods doesn't warn you when the two versions differ. A mismatch doesn't break notification display, but the SDK silently stops tracking `delivered` status in {user.br}. When you update the React Native SDK, check `ExponeaSDK` in `ios/Podfile.lock` and update `ExponeaSDK-Notifications` in your extension targets to the same version.
+> Set the `:tag` of each `ExponeaSDK-Notifications` pod to the same version as the `ExponeaSDK` pod in your app target. That's the native iOS SDK version that your `react-native-exponea-sdk` version requires. A mismatch doesn't break notification display, but the SDK silently stops tracking `delivered` status in {user.br}. When you update the React Native SDK, update the `:tag` on all of these lines to the native iOS SDK version listed in the [React Native SDK release notes](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-release-notes).
 
 #### Checklist:
 

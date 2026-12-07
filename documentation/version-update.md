@@ -11,19 +11,57 @@ content:
 
 This guide will help you upgrade your Exponea SDK to the latest major version.
 
-> 🚧 Planned for an upcoming release
->
-> An upcoming release is planned to include the native iOS SDK in the npm package, so `pod install` no longer downloads it from CocoaPods trunk. If you use rich push notifications, updating to that release requires a one-time change to the `ExponeaSDK-Notifications` lines in your `ios/Podfile`. This guide will describe the change.
->
-> To plan ahead:
->
-> * The included native iOS SDK will set a minimum Xcode version for building the iOS app. This guide will state the version.
-> * If the main application target in your `ios/Podfile` has an explicit `pod 'ExponeaSDK'` line, you'll need to remove it.
-> * If your Expo app uses the SDK's packaged config plugin, regenerate `ios/` with `npx expo prebuild --clean` to get the `Podfile` changes from the plugin.
->
-> CocoaPods trunk becomes read-only on December 2, 2026, and native iOS SDK 5.1.0 is planned to be the last version published there. Later native iOS SDK versions, including bug fixes and security fixes, won't be published to CocoaPods trunk. To keep receiving them, update to an Exponea React Native SDK version that includes the native iOS SDK when it's released. Keep using CocoaPods, and don't add the native iOS SDK through Swift Package Manager.
->
-> For details, see [iOS setup](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup#ios-setup).
+## Update to version 4.4.0 or higher
+
+Version 4.4.0 updates the native iOS SDK to version 5.2.0, the first version that isn't published to CocoaPods trunk. CocoaPods trunk has been read-only since December 2, 2026, and native iOS SDK versions newer than 5.1.0 are available only from GitHub. Your `ios/Podfile` must now name that source. Until it does, `pod install` stops with `CocoaPods could not find compatible versions for pod "ExponeaSDK"`. The SDK also prints the lines to add.
+
+The change is the same for every supported React Native version, 0.83 to 0.88. The public API doesn't change.
+
+### Bare React Native apps
+
+1. Add the `ExponeaSDK` pod to your app target in `ios/Podfile`:
+   ```ruby
+   pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+   ```
+2. If your app has notification extension targets, replace their `pod 'ExponeaSDK-Notifications', '<version>'` lines with the same `:git` and `:tag` form:
+   ```ruby
+   pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+   ```
+3. Remove any other `pod 'ExponeaSDK'` line, for example one that installs the SDK from CocoaPods trunk. CocoaPods rejects a pod declared with two sources.
+4. In the `ios` directory, update the native pods with the following command. If your app has no notification extension targets, omit `ExponeaSDK-Notifications`:
+   ```shell
+   pod update ExponeaSDK ExponeaSDK-Notifications
+   ```
+   Use `pod update` for this step. Your `Podfile.lock` still records the native iOS SDK from CocoaPods trunk, so `pod install` stops with a version conflict that names the `Podfile.lock` snapshot.
+5. Commit the changed `Podfile` and `Podfile.lock`.
+
+`pod install` downloads the native iOS SDK with `git`. Make sure that your build machines, including CI, can reach `github.com`.
+
+Keep using CocoaPods for the native iOS SDK. The native iOS SDK documentation describes Swift Package Manager as the only way to install the SDK in native apps, but don't install it that way in a React Native app. For details, see [iOS setup](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup#ios-setup).
+
+The SDK's podspec now accepts `AnyCodable-FlightSchool` 0.4 and newer, instead of exactly 0.4.0. The SDK can now install alongside pods that require a newer version. An existing app keeps the version recorded in its `Podfile.lock`. If `pod install` reports a version conflict for `AnyCodable-FlightSchool` after you add a pod that requires a newer version, run `pod update AnyCodable-FlightSchool`.
+
+### Universal links on React Native 0.88 and later
+
+This applies to bare apps that use the UIScene lifecycle and still implement `application(_:continue:restorationHandler:)` in their `AppDelegate`. When you update React Native to 0.88 or later, remove that method. From React Native 0.88, `RCTLinkingManager.application(_:continue:restorationHandler:)` ignores the call in an app that uses UIScene. The SDK calls the `AppDelegate` method before your scene delegate when it opens a universal link itself, from a push notification, in-app message, content block, or App Inbox message. While the method returns `true`, those links no longer reach the JavaScript `Linking` API. Without the method, the SDK delivers them to your scene delegate's `scene(_:continue:)`, which tracks the click and forwards the link to React Native. For the scene delegate code, see [Universal links for iOS](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-links#ios).
+
+### Expo apps
+
+Expo apps that use the SDK's config plugin need no manual `Podfile` change. The plugin writes the `ExponeaSDK` and `ExponeaSDK-Notifications` lines during prebuild, and updates the lines from an earlier prebuild to the required version.
+
+- If you generate `ios/` for every build, as EAS Build does when the directory isn't committed, you don't need to do anything.
+- If you keep a generated `ios/` directory, run `npx expo prebuild --clean` after you update the SDK. If you run prebuild with `--no-clean` on the existing directory instead, also run `pod update ExponeaSDK ExponeaSDK-Notifications` in the `ios` directory. The existing `Podfile.lock` still records the native iOS SDK from CocoaPods trunk.
+
+### Update the native iOS SDK pods
+
+From version 4.4.0, do this every time you update the React Native SDK to a version that requires a newer native iOS SDK. The [release notes](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-release-notes) name the native iOS SDK version whenever it changes.
+
+1. Change the `:tag` on the `ExponeaSDK` line and on every `ExponeaSDK-Notifications` line in `ios/Podfile` to the new native iOS SDK version. All of these lines must use the same version.
+2. Run `pod install` in the `ios` directory.
+
+If you skip the `ExponeaSDK` line, `pod install` stops with a version conflict. If you skip an `ExponeaSDK-Notifications` line, `pod install` still succeeds and the SDK prints a warning that names the target. A notification extension on a different native iOS SDK version still displays notifications, but the SDK silently stops tracking `delivered` status.
+
+In Expo apps, the config plugin updates these lines when you run `npx expo prebuild`.
 
 ## Update to version 4.2.0 or higher
 
@@ -43,10 +81,10 @@ To migrate your app to the UIScene lifecycle:
 
 1. Add `UIApplicationSceneManifest` to your `Info.plist` with a `UIWindowSceneSessionRoleApplication` configuration that points to your `SceneDelegate` (`$(PRODUCT_MODULE_NAME).SceneDelegate`).
 2. Create a `SceneDelegate` that subclasses `ExponeaSceneDelegate` from the native iOS SDK, and call `super` from `scene(_:willConnectTo:options:)` and `scene(_:continue:)`. This tracks universal links on cold and warm launch.
-3. Move the `UIWindow` creation and `startReactNative(withModuleName:in:launchOptions:)` from `application(_:didFinishLaunchingWithOptions:)` to `scene(_:willConnectTo:options:)`. Pass `ExponeaSceneHandler.launchOptions(from: connectionOptions)` as `launchOptions` so that `Linking.getInitialURL()` returns the launch URL on cold launch.
+3. Move the `UIWindow` creation and the React Native start from `application(_:didFinishLaunchingWithOptions:)` to `scene(_:willConnectTo:options:)`. On React Native 0.88 and later, call `startReactNative(withModuleName:in:connectionOptions:)`. This makes `Linking.getInitialURL()` return the launch URL on cold launch. On React Native 0.83 to 0.87, call `startReactNative(withModuleName:in:launchOptions:)` and pass `ExponeaSceneHandler.launchOptions(from: connectionOptions)` as `launchOptions`.
 4. Forward links to `RCTLinkingManager` from `scene(_:continue:)` (universal links) and `scene(_:openURLContexts:)` (custom URL schemes).
 5. Keep push notification handling in your `AppDelegate`, including setting the `UNUserNotificationCenter` delegate in `application(_:didFinishLaunchingWithOptions:)`.
-6. If you keep `application(_:continue:restorationHandler:)` in your `AppDelegate`, call `Exponea.shared.handleUniversalLink(_:)` and return `true` after your code handles the link. Otherwise, the SDK tracks universal links opened from in-app messages and content blocks twice.
+6. Remove `application(_:continue:restorationHandler:)` from your `AppDelegate`. UIKit no longer calls it, but the SDK calls it before your scene delegate when it opens a universal link itself, from a push notification, in-app message, content block, or App Inbox message. A method that returns `true` keeps those links from your scene delegate, and on React Native 0.88 and later also from the JavaScript `Linking` API. A method that tracks the click and returns `false` makes the SDK track the click twice.
 
 For code samples, see [Universal links for iOS](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-links#ios). For a complete implementation, see the example app's [`SceneDelegate.swift`](https://github.com/exponea/exponea-react-native-sdk/blob/main/example/ios/ExponeaExample/SceneDelegate.swift).
 
@@ -69,7 +107,7 @@ SDK 3.0.0 is built on TurboModules, the new standard that React Native has been 
 
 ### 2. React Native and Node.js version requirements
 
-- **React Native:** 0.83.0 or higher (supported up to 0.85.2)
+- **React Native:** 0.83.0 or higher. 0.85.2 was the newest supported version when 3.0.0 was released. For the current range, see [Initial SDK setup](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup).
 - **Node.js:** 20.19.4 or higher
 
 ### 3. LogLevel.DEBUG renamed to LogLevel.DBG

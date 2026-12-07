@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-This repository ships `react-native-exponea-sdk` through npm/Yarn, wrapping the native Android SDK (Maven) and iOS SDK (CocoaPods) for React Native integrators.
+This repository ships `react-native-exponea-sdk` through npm/Yarn, wrapping the native Android SDK (Maven) and iOS SDK (CocoaPods, with the `ExponeaSDK` pods installed from the `exponea-ios-sdk` GitHub repository, not CocoaPods trunk) for React Native integrators.
 It also ships an experimental Expo config plugin: `app.plugin.js` (registered as `package.json#expo`) with iOS notification-extension templates in `plugin/`. `expo` is an optional peer dependency.
 
 Nested instruction files add rules for their directory:
@@ -53,7 +53,7 @@ python3 scripts/check-agent-guides.py                           # local links an
 - Node 25 and newer ship without corepack, so `yarn` is not on PATH. Switch to the `.nvmrc` version, or run `node .yarn/releases/yarn-*.cjs <args>` in place of `yarn <args>`. `engines` excludes Node 25, but nothing enforces it.
 - `pod install` needs the Ruby and Bundler versions recorded in `example/Gemfile.lock`; there is no `.ruby-version`, and the macOS system Ruby fails. It rewrites `example/ios/Podfile.lock`: restore that file unless the task is a release or dependency update.
 - No build/test CI is checked in: `.github/workflows` only uploads `documentation/` to ReadMe. Run the checks above locally.
-- `yarn test` covers `src/` only, including the config plugin tests in `src/__tests__/app-plugin.test.ts`. The root and `example` Jest configurations use `@react-native/jest-preset`, `example_expo` uses the `react-native` preset; root TypeScript tests also use ts-jest.
+- `yarn test` covers `src/` only, including the config plugin tests in `src/__tests__/app-plugin.test.ts`. All three Jest configurations use `@react-native/jest-preset` (`example_expo` on Jest 30, as Expo SDK 58 expects); root TypeScript tests also use ts-jest.
 - `yarn android`/`yarn ios` delegate to `example`; `yarn example start` starts Metro. `yarn example_expo <script>` runs the Expo app's scripts.
 - `example` and `example_expo` are the configured Yarn workspaces. `example_expo` mirrors `example`; see its guide. Do not infer support from an untracked sample directory.
 - `yarn format` rewrites the whole repo. Format only changed files with `yarn exec prettier --write path/to/file`.
@@ -77,7 +77,7 @@ python3 scripts/check-agent-guides.py                           # local links an
 - `src/*NativeComponent.ts` declares Fabric props/events; `package.json#codegenConfig` binds generated Android code and iOS component providers.
 - Android `ExponeaModule` and parsers delegate to `com.exponea.sdk.Exponea`; view managers own React Native UI integration.
 - iOS `Exponea.h`/`Exponea.mm` implement the generated spec and delegate to `ExponeaBridge.swift`; component views delegate to Swift views/proxies.
-- The example's iOS `SceneDelegate` owns React Native startup and universal links; `ExponeaSceneHandler` restores cold-launch options. `AppDelegate` retains push handling.
+- The example's iOS `SceneDelegate` owns the React Native factory, startup and universal links on the whole peer range: the example `Podfile` defines `RN_0_88_OR_LATER` from the installed React Native version, which selects `connectionOptions:` and `RCTLinkingManager.scene` (RN 0.88+) or `ExponeaSceneHandler.launchOptions(from:)` and `RCTLinkingManager.application` (RN 0.83–0.87). `AppDelegate` retains push handling.
 - Persistence, HTTP, retries, identity and campaign state belong to the native SDKs. Fix the owning layer instead of adding a competing JavaScript cache or transport.
 - Before fixing a defect, check the pinned native SDK source and say whether it is a native defect or a wrapper adaptation defect.
 - Native UI runs on the platform UI thread. Preserve existing dispatch; a JavaScript promise does not make native UI access safe.
@@ -139,7 +139,7 @@ What to run before calling a change done:
 - Keep `documentation/version-update.md`, `app-links.md` and `push-ios.md` aligned with `ExponeaSceneHandler`, `ConfigurationParser`, `ExponeaPushHandler` and the example delegates.
 - Keep `documentation/expo.md` (requirements, push setup, plugin options) aligned with `app.plugin.js` and `example_expo/`.
 - The release script does not regenerate `example/ios/Podfile.lock`, which records the wrapper version. Regenerate it with `pod install` after the bump; never hand-edit it.
-- Native upgrades touch `android/build.gradle`, `example/android/app/build.gradle`, the root podspec, `example/ios/Podfile` notification-extension pins, the regenerated lockfile and the expected coordinates in `scripts/verify-expo-prebuild.js`. The config plugin reads the Android SDK pin from `android/build.gradle` and pins its iOS extension pods to the `ExponeaSDK` version in the root podspec.
+- Native upgrades touch `android/build.gradle`, `example/android/app/build.gradle`, the root podspec, the three `:tag` values in `example/ios/Podfile` (app target and both notification extensions), the regenerated lockfile, the `:tag` in the `documentation/setup.md`, `push-ios.md` and `version-update.md` snippets, and the expected coordinates in `scripts/verify-expo-prebuild.js`. The Jest test `Expo config plugin native pins` checks that the Podfile and the docs agree with the podspec. The config plugin reads the Android SDK pin from `android/build.gradle` and writes the iOS `ExponeaSDK` (app target) and `ExponeaSDK-Notifications` (extension targets) pod lines with the `:git` source and the root podspec's `ExponeaSDK` version as `:tag`.
 - The npm `files` allowlist includes `src`, `android`, `ios`, `plugin` and `app.plugin.js`; `scripts/verify-expo-package.js` asserts the last two. `!**/AGENTS.md` keeps nested guides (and the copy `yarn build` writes to `lib/`) out of the package; check `yarn pack --dry-run` after adding files there.
 
 ## 9. Generated code

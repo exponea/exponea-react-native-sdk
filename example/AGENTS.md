@@ -31,7 +31,7 @@ Apply the root guide as well. Commands run from the repository root unless noted
   - `InAppContentBlocksRuntimeControllerLab.tsx` exercises prefetch, availability, eager/lazy invalidation, timeout and identity/anonymize flows.
   - Reacquire the controller after stop/reconfigure.
   - Remount native views explicitly when testing refreshed content.
-- iOS `SceneDelegate` starts React Native, restores cold-launch options through `ExponeaSceneHandler` and forwards warm links.
+- iOS `SceneDelegate` owns the React Native factory. Behind the `RN_0_88_OR_LATER` condition (defined by the Podfile from the installed React Native version) it starts with the scene's `connectionOptions` and forwards warm links through `RCTLinkingManager.scene`; otherwise it starts with `ExponeaSceneHandler.launchOptions(from:)` and uses the `RCTLinkingManager.application` methods. `yarn test:android-compat <version> --full --keep` pins the example to an older version for both platforms.
 - AppDelegate retains push and the legacy universal-link path; preserve handled return values to avoid duplicate tracking.
 
 ## Tests

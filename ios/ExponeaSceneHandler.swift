@@ -5,8 +5,10 @@ import UIKit
 /// Under UIScene, UIKit delivers universal links to the `SceneDelegate` instead of
 /// `application(_:continue:restorationHandler:)`, and `launchOptions` in
 /// `didFinishLaunchingWithOptions` no longer contain the launch URL or user activity.
-/// Swift hosts subclass `ExponeaSceneDelegate` (native SDK) for tracking and use `launchOptions(from:)`
-/// when starting React Native.
+/// Swift hosts subclass `ExponeaSceneDelegate` (native SDK) for tracking. On React Native 0.83–0.87
+/// they use `launchOptions(from:)` when starting React Native. React Native 0.88 and later rebuild the
+/// launch options themselves in `startReactNative(withModuleName:in:connectionOptions:)`, so hosts
+/// on those versions don't need this helper.
 public class ExponeaSceneHandler {
 
     /// Rebuilds `launchOptions` from scene connection options, so that `Linking.getInitialURL()`

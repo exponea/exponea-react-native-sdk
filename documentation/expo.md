@@ -6,10 +6,10 @@ category:
 parent:
   uri: react-native-sdk-setup
 content:
-  excerpt: Integrate the React Native SDK into an Expo SDK 57 app with the packaged config plugin
+  excerpt: Integrate the React Native SDK into an Expo SDK 57 or 58 app with the packaged config plugin
 ---
 
-Use the SDK's packaged config plugin to add the React Native SDK to an Expo SDK 57 app, including optional push notifications. The plugin configures the native Android and iOS projects at build time, so you don't copy native code into them. It works with native development builds and EAS Build. Expo Go isn't supported because the SDK contains native code, and other Expo SDK versions haven't been tested with this plugin.
+Use the SDK's packaged config plugin to add the React Native SDK to an Expo SDK 57 or 58 app, with optional push notifications. The plugin configures the native Android and iOS projects at build time, so you don't copy native code into them. It works with native development builds and EAS Build. Expo Go isn't supported because the SDK contains native code. Other Expo SDK versions haven't been tested with this plugin.
 
 > 🚧 Important
 >
@@ -17,15 +17,15 @@ Use the SDK's packaged config plugin to add the React Native SDK to an Expo SDK 
 
 ## Requirements
 
-- React Native 0.86.x, as required by Expo SDK 57. The SDK's wider React Native peer range applies to bare React Native apps.
+- React Native 0.86.x for Expo SDK 57, or React Native 0.88.x for Expo SDK 58, as each Expo SDK requires. The SDK's wider React Native peer range applies to bare React Native apps.
 - Node.js `^22.13.0`, `^24.3.0`, or `>=26.0.0`, which is the SDK's engine range.
-- Android SDK 36 for local Android builds.
-- Xcode 26.4 or newer for local iOS builds. Expo SDK 57 requires iOS 16.4 or newer.
-- A Swift `AppDelegate` and a Groovy `android/app/build.gradle`, which are the native projects Expo SDK 57 generates.
+- Android SDK 36 (Expo SDK 57) or 37 (Expo SDK 58), for local Android builds.
+- Xcode 26.4 or newer, for local iOS builds. Expo SDK 57 and 58 require iOS 16.4 or newer.
+- A Swift `AppDelegate` and a Groovy `android/app/build.gradle`, which are the native projects that Expo SDK 57 and 58 generate. Expo SDK 58 also generates a `SceneDelegate` for the UIScene lifecycle, which the plugin doesn't modify. It forwards universal links to the `AppDelegate`, where the plugin tracks them.
 
 The plugin stops with an error for an Objective-C `AppDelegate` or a Kotlin DSL `build.gradle.kts`.
 
-Run `npx expo install --check` to check your Expo dependencies. Don't upgrade React Native independently. For details, see [Expo SDK 57 requirements](https://docs.expo.dev/versions/v57.0.0/).
+Run `npx expo install --check` to check your Expo dependencies. Don't upgrade React Native independently. For details, see the [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/) and [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) requirements.
 
 ## Install the plugin
 
@@ -53,7 +53,7 @@ Run `npx expo install --check` to check your Expo dependencies. Don't upgrade Re
 
 3. Replace the identifiers with your own and preserve your existing app settings and plugins. If you previously added the custom config plugins shown in the setup and iOS push guides, replace their entries with this packaged plugin. Don't run them together.
 
-The plugin adds Android Firebase Messaging dependencies and a message service, and iOS push-token, notification-open, and universal-link handlers. You don't need to copy the bare React Native delegate or message-service code into the generated projects.
+On Android, the plugin adds Firebase Messaging dependencies and a message service. On iOS, it adds push-token, notification-open, and universal-link handlers. It also adds the native `ExponeaSDK` pod to the app target in the generated `Podfile`. CocoaPods trunk no longer receives new native SDK versions, so the pod installs from the SDK's GitHub repository at the version the React Native SDK requires. You don't need to copy the bare React Native delegate or message-service code into the generated projects.
 
 Domain association and app-link configuration are still required for your own links. For details, see [App links](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-links).
 
@@ -141,6 +141,8 @@ The plugin adds the app-group entitlement and the notification extension targets
 - `enableRichPush` adds `ExponeaNotificationService`.
 - `enableNotificationContentExtension` adds `ExponeaNotificationContent` for expanded notification content. It requires `enableRichPush`.
 
+Both extension targets get the `ExponeaSDK-Notifications` pod from the SDK's GitHub repository, at the same version as the app target's `ExponeaSDK` pod.
+
 For all options and their defaults, see [Plugin options](#plugin-options).
 
 ### Sign iOS rich push extensions with EAS
@@ -211,6 +213,8 @@ npx expo run:ios
 Alternatively, use [EAS Build](https://docs.expo.dev/build/introduction/) with the push files and signing credentials configured for your build environment. For an EAS development client, follow [Expo's development build setup](https://docs.expo.dev/develop/development-builds/create-a-build/).
 
 Re-run prebuild and rebuild after you change plugin options or native configuration. `--clean` regenerates `ios/` and `android/`, so keep native customizations in config plugins when you use this workflow.
+
+Also re-run `expo prebuild` after you update the SDK. The plugin updates the `ExponeaSDK` and `ExponeaSDK-Notifications` pods in the generated `Podfile` to the native iOS SDK version that the new SDK version requires. If you update from a version older than 4.4.0 and keep the generated `ios/` directory, run `expo prebuild --clean` to regenerate it. For details, see the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#expo-apps).
 
 ## Initialize the SDK
 

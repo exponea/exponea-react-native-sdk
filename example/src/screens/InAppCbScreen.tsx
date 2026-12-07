@@ -85,7 +85,7 @@ export default function InAppCbScreen(): React.ReactElement {
       ) {
         // show content block
         result.push({
-          icon: Image.resolveAssetSource(icon1).uri,
+          icon: Image.resolveAssetSource(icon1)?.uri ?? '',
           title: 'CB',
           description: '',
           showAd: true,
@@ -98,7 +98,7 @@ export default function InAppCbScreen(): React.ReactElement {
       const prodDescription =
         prodDescriptions[Math.floor(Math.random() * prodDescriptions.length)]!;
       result.push({
-        icon: Image.resolveAssetSource(prodIcon).uri,
+        icon: Image.resolveAssetSource(prodIcon)?.uri ?? '',
         title: 'Product ' + i,
         description: prodDescription,
         showAd: false,

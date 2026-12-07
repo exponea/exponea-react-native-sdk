@@ -87,12 +87,41 @@ for (const handler of [
   'Exponea.shared.handlePushNotificationOpened(response: response)',
   'Exponea.shared.handlePushNotificationOpened(userInfo: userInfo)',
   'Exponea.shared.handleUniversalLink(userActivity)',
+  // A link the native SDK opens itself reaches the universal link override
+  // twice on Expo SDK 58, so the override skips an activity it has tracked.
+  'if exponeaTrackedUniversalLink !== userActivity {',
+  'private weak var exponeaTrackedUniversalLink: NSUserActivity?',
   'super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)',
   'super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: completionHandler)',
 ]) {
   occursOnce(appDelegate, handler, appDelegateFile);
 }
 occurs(appDelegate, 'completionHandler(.newData)', 0, appDelegateFile);
+// The universal link override must reach React Native too. On Expo SDK 57 that
+// keeps links the native SDK opens itself from a second delivery through the
+// scene.
+occursOnce(
+  appDelegate,
+  'RCTLinkingManager.application(application, continue: userActivity, restorationHandler: restorationHandler)',
+  appDelegateFile
+);
+
+// Expo SDK 58 starts React Native from an ExpoAppSceneDelegate, which forwards
+// scene user activities to the AppDelegate override checked above.
+const sceneDelegateFile = 'ios/BloomreachSDKDemoExpo/SceneDelegate.swift';
+occursOnce(
+  read(sceneDelegateFile),
+  'class SceneDelegate: ExpoAppSceneDelegate',
+  sceneDelegateFile
+);
+const infoPlistFile = 'ios/BloomreachSDKDemoExpo/Info.plist';
+const infoPlist = read(infoPlistFile);
+occursOnce(infoPlist, '<key>UIApplicationSceneManifest</key>', infoPlistFile);
+occursOnce(
+  infoPlist,
+  '<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>',
+  infoPlistFile
+);
 
 const podfile = read('ios/Podfile');
 for (const target of [
@@ -101,8 +130,23 @@ for (const target of [
 ]) {
   occursOnce(podfile, target, 'ios/Podfile');
 }
-// Both extension targets pin the pod to the core SDK version from the podspec.
-occurs(podfile, "pod 'ExponeaSDK-Notifications', '5.1.0'", 2, 'ios/Podfile');
+// The app target takes ExponeaSDK, and both extension targets take
+// ExponeaSDK-Notifications, from the SDK's GitHub repository at the core SDK
+// version pinned in the podspec.
+const { getNativeIosSdkVersion, nativeIosSdkPodLine } =
+  require('../app.plugin.js')._test;
+const nativeVersion = getNativeIosSdkVersion();
+occursOnce(
+  podfile,
+  nativeIosSdkPodLine('ExponeaSDK', nativeVersion),
+  'ios/Podfile'
+);
+occurs(
+  podfile,
+  nativeIosSdkPodLine('ExponeaSDK-Notifications', nativeVersion),
+  2,
+  'ios/Podfile'
+);
 
 const projectFile = 'ios/BloomreachSDKDemoExpo.xcodeproj/project.pbxproj';
 const project = read(projectFile);
