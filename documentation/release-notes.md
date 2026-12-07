@@ -30,7 +30,7 @@ content:
   - Makes the Expo config plugin update existing native iOS SDK pod lines to the required version when you run `expo prebuild --no-clean`.
   - Updates the example apps to React Native 0.88.1 and Expo SDK 58.
 
--Fixed:
+- Fixed:
   - Fixes a CocoaPods dependency conflict with libraries that require a newer `AnyCodable-FlightSchool`. The SDK now accepts versions from 0.4 up to, but not including, 1.0.
   - Includes the iOS fixes from the native iOS SDK 5.2.0 update. For details, see the [iOS SDK release notes](https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes).
 
