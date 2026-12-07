@@ -13,6 +13,27 @@ content:
 >
 > Refer to the [React Native SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update) for details on updating to the next major version.
 
+## Release Notes for 4.4.0
+
+#### December 07, 2026
+
+- Changed:
+  - Updates the native iOS SDK to version 5.2.0.
+  - Installs the native iOS SDK from its GitHub repository instead of CocoaPods trunk. CocoaPods trunk became read-only on December 2, 2026, and native iOS SDK 5.1.0 is the last version published there. Your app keeps using CocoaPods.
+  - Requires `Podfile` changes in bare React Native apps. Add the `ExponeaSDK` pod to the app target of your `Podfile` with `:git` and `:tag`. Change the `ExponeaSDK-Notifications` pod in your notification extension targets to the same form. Then run `pod update ExponeaSDK ExponeaSDK-Notifications` once. Expo apps get the change from the config plugin when they run `expo prebuild`. For details, see [SDK version update](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update).
+  - Updates the setup, iOS push notifications, Expo, and version update guides for the new `Podfile` lines.
+
+- Added:
+  - Adds support for React Native 0.88, so the SDK is compatible with React Native 0.83.0 to 0.88.x.
+  - Adds experimental support for Expo SDK 58 development builds, in addition to Expo SDK 57. The config plugin supports the `SceneDelegate` that Expo SDK 58 generates and forwards universal links through it. For details, see [Expo support](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo).
+  - Adds a warning during `pod install` when the `Podfile` doesn't install the native iOS SDK pods from GitHub, or installs them at a version other than the one this SDK release requires. The warning prints the lines to use.
+  - Makes the Expo config plugin update existing native iOS SDK pod lines to the required version when you run `expo prebuild --no-clean`.
+  - Updates the example apps to React Native 0.88.1 and Expo SDK 58.
+
+-Fixed:
+  - Fixes a CocoaPods dependency conflict with libraries that require a newer `AnyCodable-FlightSchool`. The SDK now accepts versions from 0.4 up to, but not including, 1.0.
+  - Includes the iOS fixes from the native iOS SDK 5.2.0 update. For details, see the [iOS SDK release notes](https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes).
+
 ## Release Notes for 4.3.0
 
 #### November 18, 2026
