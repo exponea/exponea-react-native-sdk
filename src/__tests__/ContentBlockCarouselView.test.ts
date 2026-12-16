@@ -10,10 +10,11 @@ jest.mock('../ContentBlockCarouselViewNativeComponent', () => ({
 jest.mock('react', () => ({
   ...jest.requireActual<typeof import('react')>('react'),
   useRef: () => ({ current: mockNativeViewRef }),
-  useState: (initial: unknown) => [initial, jest.fn()],
+  useState: (initial: unknown) => [initial, mockSetState],
   useCallback: (callback: unknown) => callback,
 }));
 
+import { PixelRatio } from 'react-native';
 import ContentBlockCarouselView, {
   type ContentBlockCarouselViewProps,
 } from '../ContentBlockCarouselView';
@@ -24,6 +25,7 @@ import type {
 } from '../NativeExponea';
 
 const mockNativeViewRef = {};
+const mockSetState = jest.fn();
 const contentBlock: InAppContentBlock = {
   id: 'block-1',
   name: 'Promo',
@@ -40,12 +42,14 @@ const serializedBlocks = JSON.stringify([JSON.stringify(contentBlock)]);
 type NativeView = {
   props: {
     placeholderId: string;
+    scrollDelay?: number;
     overrideDefaultBehavior: boolean;
     trackActions: boolean;
     customFilterActive: boolean;
     customSortActive: boolean;
     onContentBlockEvent: (event: unknown) => void;
     onContentBlockDataRequestEvent: (event: unknown) => void;
+    onDimensChanged: (event: unknown) => void;
   };
 };
 
@@ -64,6 +68,58 @@ function emitEvent(
 beforeEach(() => {
   jest.mocked(Commands.filterResponse).mockClear();
   jest.mocked(Commands.sortResponse).mockClear();
+  mockSetState.mockClear();
+});
+
+describe('onDimensChanged', () => {
+  type Dims = { width: number; height: number };
+
+  // The state update the component makes when native reports the given height.
+  function updateFor(height: number): (current: Dims) => Dims {
+    const view = renderCarousel({ placeholderId: 'example_carousel' });
+    view.props.onDimensChanged({ nativeEvent: { width: 0, height } });
+    return mockSetState.mock.lastCall?.[0] as (current: Dims) => Dims;
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  // iOS reports the height again for every carousel page; an unchanged height
+  // must keep the same state value so React skips the re-render and commit.
+  test('keeps the current state when the same height is reported again', () => {
+    const current = { width: 0, height: 180 };
+
+    expect(updateFor(180)(current)).toBe(current);
+  });
+
+  test.each([
+    ['the first height', 0, 180],
+    ['a taller page', 180, 240],
+    ['a shorter page', 240, 180],
+    ['no content', 180, 0],
+  ])(
+    'applies %s',
+    (_name: string, currentHeight: number, reportedHeight: number) => {
+      const update = updateFor(reportedHeight);
+
+      expect(update({ width: 0, height: currentHeight })).toEqual({
+        width: 0,
+        height: reportedHeight,
+      });
+    }
+  );
+
+  // One pixel is 0.38 dp at 420 dpi; it is still a change of the native height.
+  test('applies a change of one pixel on a dense display', () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
+    const current = { width: 0, height: 473 / 2.625 };
+
+    expect(updateFor(474 / 2.625)(current)).toEqual({
+      width: 0,
+      height: 474 / 2.625,
+    });
+  });
 });
 
 describe('native view flags', () => {
@@ -110,6 +166,27 @@ describe('native view flags', () => {
       customSortActive: true,
     });
   });
+
+  // React leaves an undefined prop out of what it sends to native, and native
+  // then keeps its default delay. Any stand-in value would replace that default.
+  test('leaves scrollDelay undefined when the prop is omitted', () => {
+    const view = renderCarousel({ placeholderId: 'example_carousel' });
+
+    expect(view.props.scrollDelay).toBeUndefined();
+  });
+
+  // 0 turns auto-scroll off, so it must not be treated as a missing value.
+  test.each([0, 5])(
+    'forwards scrollDelay %d to the native view',
+    (delay: number) => {
+      const view = renderCarousel({
+        placeholderId: 'example_carousel',
+        scrollDelay: delay,
+      });
+
+      expect(view.props.scrollDelay).toBe(delay);
+    }
+  );
 });
 
 describe('onContentBlockEvent', () => {

@@ -66,6 +66,12 @@ export default function StatusViewScreen(
           </Text>
         </ExponeaContainer>
         <View style={styles.divider} />
+        <ExponeaContainer title={'In-App Messages Offline Mode'}>
+          <Text style={styles.data}>
+            {subConfig.inAppMessagesOfflineEnabled ? 'On' : 'Off'}
+          </Text>
+        </ExponeaContainer>
+        <View style={styles.divider} />
       </View>
     </Modal>
   );

@@ -24,7 +24,7 @@ Pod::Spec.new do |s|
   # The native iOS SDK version this wrapper is built against. Native SDK versions newer than 5.1.0
   # are not published to CocoaPods trunk (read-only since December 2, 2026); the app's Podfile
   # declares where CocoaPods takes the pods from, see documentation/setup.md.
-  s.dependency "ExponeaSDK", "5.2.0"
+  s.dependency "ExponeaSDK", "5.3.0"
   s.dependency "AnyCodable-FlightSchool", "~> 0.4"
 
   # Check the app's Podfile for the two mistakes CocoaPods does not explain: native pods without a

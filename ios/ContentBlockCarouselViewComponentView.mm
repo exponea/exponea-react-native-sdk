@@ -48,7 +48,8 @@ using namespace facebook::react;
     }
 
     if (oldViewProps.scrollDelay != newViewProps.scrollDelay) {
-        [_view setScrollDelay:@(newViewProps.scrollDelay)];
+        // Negative = not set by JS (spec default -1), so the native default applies.
+        [_view setScrollDelay:newViewProps.scrollDelay >= 0 ? @(newViewProps.scrollDelay) : nil];
     }
 
     if (oldViewProps.overrideDefaultBehavior != newViewProps.overrideDefaultBehavior) {

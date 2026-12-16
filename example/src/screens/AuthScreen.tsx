@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { clearLocalCustomerData } from 'react-native-exponea-sdk';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,6 +37,8 @@ const AUTH_MODE_OPTIONS: Array<{
   },
 ];
 
+const IN_APP_MESSAGES_OFFLINE_LABEL = 'In-app messages offline mode';
+
 export default function AuthScreen(props: AuthScreenProps): React.ReactElement {
   const [mode, setMode] = useState<'project' | 'stream'>('project');
 
@@ -44,6 +53,8 @@ export default function AuthScreen(props: AuthScreenProps): React.ReactElement {
   const [registeredId, setRegisteredId] = useState('');
 
   const [applicationId, setApplicationId] = useState('');
+  const [inAppMessagesOfflineEnabled, setInAppMessagesOfflineEnabled] =
+    useState(false);
 
   const APP_GROUP = 'group.com.exponea.sdk.example';
 
@@ -64,6 +75,7 @@ export default function AuthScreen(props: AuthScreenProps): React.ReactElement {
         advancedAuthKey,
         registeredId,
         applicationId: applicationId || 'default-application',
+        inAppMessagesOfflineEnabled,
       });
     } else {
       props.onStart({
@@ -74,6 +86,7 @@ export default function AuthScreen(props: AuthScreenProps): React.ReactElement {
         jwtSecret,
         registeredId,
         applicationId: applicationId || 'default-application',
+        inAppMessagesOfflineEnabled,
       });
     }
   };
@@ -154,6 +167,17 @@ export default function AuthScreen(props: AuthScreenProps): React.ReactElement {
             onChangeText={setApplicationId}
             testID={AutomationIds.AUTH_APPLICATION_ID}
           />
+          <View style={styles.switchRow}>
+            <Text style={styles.switchLabel}>
+              {IN_APP_MESSAGES_OFFLINE_LABEL}
+            </Text>
+            <Switch
+              accessibilityLabel={IN_APP_MESSAGES_OFFLINE_LABEL}
+              testID={AutomationIds.AUTH_IN_APP_MESSAGES_OFFLINE}
+              value={inAppMessagesOfflineEnabled}
+              onValueChange={setInAppMessagesOfflineEnabled}
+            />
+          </View>
           <ExponeaButton
             disabled={buttonDisabled}
             title="Start"
@@ -186,6 +210,17 @@ const styles = StyleSheet.create({
   },
   form: {
     padding: 10,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    margin: 10,
+  },
+  switchLabel: {
+    flex: 1,
+    fontSize: 14,
+    color: '#333',
   },
   title: {
     fontSize: 30,

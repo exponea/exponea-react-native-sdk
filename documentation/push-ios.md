@@ -187,11 +187,11 @@ Add the `ExponeaSDK-Notifications` pod to each extension target in `ios/Podfile`
 
 ```ruby
 target 'YourNotificationService' do
-  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
 end
 
 target 'YourNotificationContent' do
-  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
 end
 ```
 

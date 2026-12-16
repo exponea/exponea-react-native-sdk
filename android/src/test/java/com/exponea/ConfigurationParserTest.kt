@@ -37,6 +37,7 @@ internal class ConfigurationParserTest {
         val projectConfig = result.integrationConfig as ProjectConfig
         assertEquals(MOCK_PROJECT_TOKEN, projectConfig.projectToken)
         assertEquals(TOKEN_MOCK_AUTHORIZATION_TOKEN, projectConfig.authorization)
+        assertEquals(false, result.inAppMessagesOfflineEnabled)
     }
 
     @Test
@@ -78,6 +79,7 @@ internal class ConfigurationParserTest {
         assertEquals(ExponeaConfiguration.HttpLoggingLevel.BODY, result.httpLoggingLevel)
         assertEquals(false, result.allowDefaultCustomerProperties)
         assertEquals(true, result.regenerateDeviceIdOnAnonymize)
+        assertEquals(true, result.inAppMessagesOfflineEnabled)
     }
 
     @Test

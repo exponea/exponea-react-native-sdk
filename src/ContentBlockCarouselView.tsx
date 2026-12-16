@@ -4,6 +4,7 @@ import ContentBlockCarouselViewNativeComponent, {
   Commands,
 } from './ContentBlockCarouselViewNativeComponent';
 import { resolveContentBlockDataRequest } from './ContentBlockDataRequest';
+import { nextContentBlockDimensions } from './ContentBlockDimensions';
 import type {
   InAppContentBlock,
   InAppContentBlockAction,
@@ -147,7 +148,10 @@ export default function ContentBlockCarouselView(
 
   const handleDimensChanged = useCallback((event: any) => {
     const { width, height } = event.nativeEvent;
-    setDimensions({ width, height });
+    // iOS re-reports an unchanged height; keeping the same object skips the re-render.
+    setDimensions((current) =>
+      nextContentBlockDimensions(current, { width, height })
+    );
   }, []);
 
   return (

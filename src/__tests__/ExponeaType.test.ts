@@ -78,6 +78,7 @@ describe('parameter serialization and typings', () => {
       },
       manualSessionAutoClose: true,
       regenerateDeviceIdOnAnonymize: true,
+      inAppMessagesOfflineEnabled: true,
     });
     expect(mockExponea.lastArgumentsJson).toBe(
       TestUtils.readJsonAsParams('./src/test_data/configurationComplete.json')

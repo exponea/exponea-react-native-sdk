@@ -57,7 +57,7 @@ The SDK doesn't support building the iOS app with React Native's experimental Sw
 
    ```ruby
    target 'YourApp' do
-     pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+     pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
      # ...
    end
    ```

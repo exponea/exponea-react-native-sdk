@@ -168,6 +168,8 @@ internal class ConfigurationParser(private val readableMap: ReadableMap) {
                 }
                 "regenerateDeviceIdOnAnonymize" ->
                     configuration.regenerateDeviceIdOnAnonymize = entry.valueAs(Boolean::class)
+                "inAppMessagesOfflineEnabled" ->
+                    configuration.inAppMessagesOfflineEnabled = entry.valueAs(Boolean::class)
             }
         }
         return configuration

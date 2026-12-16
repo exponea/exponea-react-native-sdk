@@ -91,7 +91,8 @@ Running the app in the simulator displays the **AuthScreen**. The screen fields 
 4. Enter the `Base URL` (API base URL for the {user.br} platform).
 5. **Optional:** Enter a hard ID in the `Registered` field to identify the customer. Leave blank for anonymous tracking.
 6. **Optional:** Enter `Application ID` if your {user.mkg} project supports multiple mobile apps. If you leave this blank, the SDK uses the default value `default-application`. See [Configuration for React Native SDK](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-configuration).
-7. Click `Start` to [initialize the SDK](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup#initialize-the-sdk).
+7. **Optional:** Turn on **In-app messages offline mode** to enable [`inAppMessagesOfflineEnabled`](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-configuration). The SDK then loads all in-app messages with their content instead of the catalog, so messages can show without a network connection.
+8. Click `Start` to [initialize the SDK](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup#initialize-the-sdk).
 
 The **Clear local data** button invokes `clearLocalCustomerData()` to delete all locally stored data without initializing the SDK.
 

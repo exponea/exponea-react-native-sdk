@@ -1,0 +1,71 @@
+# Stages react-native-exponea-sdk on npm when a GitHub release is published.
+name: Publish react-native-exponea-sdk to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and pack only, do not stage the package
+        type: boolean
+        default: true
+  # The npm version pinned below must support the Node version in .nvmrc. A pull request that changes
+  # either of them gets a dry run, so a pair that does not work fails there and not in a release.
+  pull_request:
+    paths:
+      - .nvmrc
+      - .github/workflows/npm-publish.yml
+
+jobs:
+  publish:
+    # A release is handled only in exponea/exponea-react-native-sdk. Manual and pull request runs are
+    # allowed elsewhere too, for example in a fork, and never stage the package from there.
+    if: github.event_name != 'release' || github.repository == 'exponea/exponea-react-native-sdk'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets npm mint a short-lived OIDC token for this run
+    env:
+      # A release stages the package, a manual run only with dry run unticked, a pull request never.
+      PUBLISH: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      - name: Update npm (staged publishing needs 11.15.0 or newer)
+        # Pinned so an npm release cannot change a publish run. --engine-strict fails this step when the
+        # pinned npm does not support the Node version in .nvmrc.
+        run: npm install -g --engine-strict npm@11.21.1 && npm --version
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Check that package.json matches the release tag
+        if: env.PUBLISH == 'true'
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "package.json is $VERSION but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Build
+        run: yarn build
+
+      - name: Show what would be packed
+        run: npm pack --dry-run
+
+      - name: Stage the package on npm
+        if: env.PUBLISH == 'true' && github.repository == 'exponea/exponea-react-native-sdk'
+        run: npm stage publish

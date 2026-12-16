@@ -11,6 +11,38 @@ content:
 
 This guide will help you upgrade your Exponea SDK to the latest major version.
 
+## Update to version 4.5.0 or higher
+
+Version 4.5.0 updates the native Android SDK to version 5.6.0 and the native iOS SDK to version 5.3.0.
+
+The native Android SDK 5.6.0 raises its minimum supported Android version to 7.0 (API level 24). The React Native SDK already requires API level 24, so you don't need to change anything in your app.
+
+### Native iOS SDK pods
+
+In a bare React Native app, update `ios/Podfile`. Change the `:tag` to `5.3.0` on the `ExponeaSDK` line and on every `ExponeaSDK-Notifications` line. Then run `pod install` in the `ios` directory. For details, see [Update the native iOS SDK pods](#update-the-native-ios-sdk-pods).
+
+In Expo apps, the config plugin updates these lines when you run `npx expo prebuild`.
+
+### In-app messages load from a catalog by default
+
+Starting with version 4.5.0, the SDK loads in-app messages from a catalog by default. The catalog lists every in-app message in the project, without their content. The SDK requests a message's content only when an event triggers the message.
+
+This changes how the SDK handles in-app messages when there's no network connection. Earlier versions downloaded all in-app messages targeted at the current customer, with their content, so the SDK could show them offline. Now the SDK shows a catalog message offline only if it already loaded the message's content since the last catalog load. The SDK keeps this content in memory only, so it's lost when the app restarts.
+
+To keep the previous behavior, set `inAppMessagesOfflineEnabled` to `true`:
+
+```typescript
+Exponea.configure({
+  integrationConfig: {
+    projectToken: 'YOUR_PROJECT_TOKEN',
+    authorizationToken: 'YOUR_API_KEY',
+  },
+  inAppMessagesOfflineEnabled: true,
+}).catch((error) => console.log(error));
+```
+
+For details, see [Catalog loading and delivery](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-in-app-messages#catalog-loading-and-delivery).
+
 ## Update to version 4.4.0 or higher
 
 Version 4.4.0 updates the native iOS SDK to version 5.2.0, the first version that isn't published to CocoaPods trunk. CocoaPods trunk has been read-only since December 2, 2026, and native iOS SDK versions newer than 5.1.0 are available only from GitHub. Your `ios/Podfile` must now name that source. Until it does, `pod install` stops with `CocoaPods could not find compatible versions for pod "ExponeaSDK"`. The SDK also prints the lines to add.
@@ -19,13 +51,13 @@ The change is the same for every supported React Native version, 0.83 to 0.88. T
 
 ### Bare React Native apps
 
-1. Add the `ExponeaSDK` pod to your app target in `ios/Podfile`:
+1. In `ios/Podfile`, add the `ExponeaSDK` pod to your app target. Use the native iOS SDK version that your React Native SDK version requires. For example, React Native SDK version 4.4.0 requires native iOS SDK version `5.2.0`. The following example uses the native iOS SDK version that the latest React Native SDK requires:
    ```ruby
-   pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+   pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
    ```
 2. If your app has notification extension targets, replace their `pod 'ExponeaSDK-Notifications', '<version>'` lines with the same `:git` and `:tag` form:
    ```ruby
-   pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+   pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
    ```
 3. Remove any other `pod 'ExponeaSDK'` line, for example one that installs the SDK from CocoaPods trunk. CocoaPods rejects a pod declared with two sources.
 4. In the `ios` directory, update the native pods with the following command. If your app has no notification extension targets, omit `ExponeaSDK-Notifications`:

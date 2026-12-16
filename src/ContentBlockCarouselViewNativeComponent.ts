@@ -45,7 +45,9 @@ export interface ContentBlockCarouselViewNativeProps extends ViewProps {
 
   // Optional configuration
   maxMessagesCount?: Int32;
-  scrollDelay?: Int32;
+  // -1 = not set (native default applies); 0 disables auto-scroll. Without an
+  // explicit sentinel, iOS Fabric cannot tell an unset prop from 0.
+  scrollDelay?: WithDefault<Int32, -1>;
   overrideDefaultBehavior?: WithDefault<boolean, false>;
   trackActions?: WithDefault<boolean, true>;
 

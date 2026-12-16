@@ -17,7 +17,7 @@ jest.mock('react-native-safe-area-context', () => {
 // Note: import explicitly to use the types shipped with jest.
 import '@jest/globals';
 
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 import { type EmitterSubscription, Linking, StyleSheet } from 'react-native';
 import * as ExponeaSdk from 'react-native-exponea-sdk';
@@ -27,6 +27,7 @@ import { AutomationIds } from '@/automation/AutomationIds';
 import { Screen } from '@/screens/Screens';
 import * as RootNavigation from '@/util/RootNavigation';
 
+const configure = jest.spyOn(ExponeaSdk, 'configure').mockResolvedValue();
 const setInAppMessageCallback = jest.spyOn(
   ExponeaSdk,
   'setInAppMessageCallback'
@@ -288,5 +289,162 @@ describe('in-app message click actions', () => {
     expect(view.getByTestId(AutomationIds.FETCH_CONSENTS)).toBeTruthy();
     expect(view.queryByTestId(AutomationIds.OPEN_INBOX)).toBeNull();
     expect(view.queryByTestId(AutomationIds.AUTH_TITLE)).toBeNull();
+  });
+});
+
+describe('in-app messages offline mode', () => {
+  const OFFLINE_MODE_LABEL = 'In-app messages offline mode';
+  const OFFLINE_MODE_OVERVIEW_TITLE = 'In-App Messages Offline Mode';
+  // The header logo that opens the configuration overview has only this placeholder test ID.
+  const CONFIGURATION_OVERVIEW_BUTTON = 'xxx';
+  type AuthView = ReturnType<typeof render>;
+
+  async function renderAuthScreen(): Promise<AuthView> {
+    const view = render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return view;
+  }
+
+  async function pressStart(view: AuthView): Promise<void> {
+    await act(async () => {
+      fireEvent.press(view.getByTestId(AutomationIds.AUTH_START));
+      // onStart awaits several SDK calls before and after configure()
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+  }
+
+  function fillStreamConfig(view: AuthView): void {
+    fireEvent.press(view.getByTestId(AutomationIds.AUTH_MODE_STREAM));
+    fireEvent.changeText(
+      view.getByTestId(AutomationIds.AUTH_STREAM_ID),
+      'stream-id'
+    );
+    fireEvent.changeText(
+      view.getByTestId(AutomationIds.AUTH_API_URL),
+      'https://api.example.com'
+    );
+  }
+
+  /** The text shown right after a row title in the configuration overview. */
+  function overviewValue(view: AuthView, title: string): unknown {
+    const texts = view.getAllByText(/./).map((text) => text.props.children);
+    expect(texts).toContain(title);
+    return texts[texts.indexOf(title) + 1];
+  }
+
+  test.each([
+    { enabled: true, shown: 'On' },
+    { enabled: false, shown: 'Off' },
+  ])(
+    'shows the mode as $shown in the configuration overview after the start',
+    async ({ enabled, shown }: { enabled: boolean; shown: string }) => {
+      const view = await renderAuthScreen();
+
+      fillStreamConfig(view);
+      if (enabled) {
+        fireEvent(
+          view.getByTestId(AutomationIds.AUTH_IN_APP_MESSAGES_OFFLINE),
+          'valueChange',
+          true
+        );
+      }
+      await pressStart(view);
+      fireEvent.press(view.getByTestId(CONFIGURATION_OVERVIEW_BUTTON));
+
+      expect(overviewValue(view, OFFLINE_MODE_OVERVIEW_TITLE)).toBe(shown);
+    }
+  );
+
+  test('stays off in the SDK configuration when the switch is not touched', async () => {
+    const view = await renderAuthScreen();
+    const offlineSwitch = view.getByTestId(
+      AutomationIds.AUTH_IN_APP_MESSAGES_OFFLINE
+    );
+    expect(offlineSwitch.props.value).toBe(false);
+    expect(offlineSwitch.props.accessibilityLabel).toBe(OFFLINE_MODE_LABEL);
+
+    fillStreamConfig(view);
+    await pressStart(view);
+
+    expect(configure).toHaveBeenCalledTimes(1);
+    expect(configure).toHaveBeenCalledWith(
+      expect.objectContaining({ inAppMessagesOfflineEnabled: false }),
+      undefined
+    );
+  });
+
+  test('passes the turned-on switch to a stream configuration', async () => {
+    const view = await renderAuthScreen();
+
+    fillStreamConfig(view);
+    fireEvent(
+      view.getByTestId(AutomationIds.AUTH_IN_APP_MESSAGES_OFFLINE),
+      'valueChange',
+      true
+    );
+    await pressStart(view);
+
+    expect(configure).toHaveBeenCalledTimes(1);
+    expect(configure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        integrationConfig: {
+          streamId: 'stream-id',
+          baseUrl: 'https://api.example.com',
+        },
+        inAppMessagesOfflineEnabled: true,
+      }),
+      undefined
+    );
+  });
+
+  test('passes the turned-on switch to a project configuration', async () => {
+    // The project path hands the customer token settings to an app-owned native module.
+    const reactNative =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    const nativeModules = jest
+      .spyOn(reactNative, 'NativeModules', 'get')
+      .mockReturnValue({
+        ...reactNative.NativeModules,
+        CustomerTokenStorage: { configure: jest.fn() },
+      });
+    try {
+      const view = await renderAuthScreen();
+
+      fireEvent.changeText(
+        view.getByTestId(AutomationIds.AUTH_PROJECT_TOKEN),
+        'project-token'
+      );
+      fireEvent.changeText(
+        view.getByTestId(AutomationIds.AUTH_AUTHORIZATION_TOKEN),
+        'authorization-token'
+      );
+      fireEvent.changeText(
+        view.getByTestId(AutomationIds.AUTH_API_URL),
+        'https://api.example.com'
+      );
+      fireEvent(
+        view.getByTestId(AutomationIds.AUTH_IN_APP_MESSAGES_OFFLINE),
+        'valueChange',
+        true
+      );
+      await pressStart(view);
+
+      expect(configure).toHaveBeenCalledTimes(1);
+      expect(configure).toHaveBeenCalledWith(
+        expect.objectContaining({
+          integrationConfig: {
+            projectToken: 'project-token',
+            authorizationToken: 'authorization-token',
+            baseUrl: 'https://api.example.com',
+          },
+          inAppMessagesOfflineEnabled: true,
+        }),
+        undefined
+      );
+    } finally {
+      nativeModules.mockRestore();
+    }
   });
 });

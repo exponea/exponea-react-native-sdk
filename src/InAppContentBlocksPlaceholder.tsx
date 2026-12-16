@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { type ViewProps } from 'react-native';
+import { nextContentBlockDimensions } from './ContentBlockDimensions';
 import InAppContentBlocksPlaceholderNativeComponent from './InAppContentBlocksPlaceholderNativeComponent';
 import type {
   InAppContentBlock,
@@ -89,7 +90,10 @@ export default function InAppContentBlocksPlaceholder(
 
   const handleDimensChanged = useCallback((event: any) => {
     const { width, height } = event.nativeEvent;
-    setDimensions({ width, height });
+    // iOS re-reports an unchanged height; keeping the same object skips the re-render.
+    setDimensions((current) =>
+      nextContentBlockDimensions(current, { width, height })
+    );
   }, []);
 
   return (

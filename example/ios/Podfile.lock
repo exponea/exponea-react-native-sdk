@@ -4,9 +4,9 @@ PODS:
     - ReactNativeDependencies
   - DoubleConversion (1.1.6):
     - ReactNativeDependencies
-  - ExponeaSDK (5.2.0):
+  - ExponeaSDK (5.3.0):
     - SwiftSoup (< 3.0, >= 2.7.6)
-  - ExponeaSDK-Notifications (5.2.0)
+  - ExponeaSDK-Notifications (5.3.0)
   - fast_float (8.0.0):
     - ReactNativeDependencies
   - FBLazyVector (0.88.1):
@@ -1353,9 +1353,9 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-exponea-sdk (4.3.0):
+  - react-native-exponea-sdk (4.4.0):
     - AnyCodable-FlightSchool (~> 0.4)
-    - ExponeaSDK (= 5.2.0)
+    - ExponeaSDK (= 5.3.0)
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1378,9 +1378,9 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-exponea-sdk/Tests (4.3.0):
+  - react-native-exponea-sdk/Tests (4.4.0):
     - AnyCodable-FlightSchool (~> 0.4)
-    - ExponeaSDK (= 5.2.0)
+    - ExponeaSDK (= 5.3.0)
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1971,8 +1971,8 @@ PODS:
 DEPENDENCIES:
   - boost (from `build/rndeps-facades/boost`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
-  - ExponeaSDK (from `https://github.com/exponea/exponea-ios-sdk.git`, tag `5.2.0`)
-  - ExponeaSDK-Notifications (from `https://github.com/exponea/exponea-ios-sdk.git`, tag `5.2.0`)
+  - ExponeaSDK (from `https://github.com/exponea/exponea-ios-sdk.git`, tag `5.3.0`)
+  - ExponeaSDK-Notifications (from `https://github.com/exponea/exponea-ios-sdk.git`, tag `5.3.0`)
   - fast_float (from `build/rndeps-facades/fast_float`)
   - FBLazyVector (from `build/rncore-facades/FBLazyVector`)
   - fmt (from `build/rndeps-facades/fmt`)
@@ -2077,10 +2077,10 @@ EXTERNAL SOURCES:
     :path: build/rndeps-facades/DoubleConversion
   ExponeaSDK:
     :git: https://github.com/exponea/exponea-ios-sdk.git
-    :tag: 5.2.0
+    :tag: 5.3.0
   ExponeaSDK-Notifications:
     :git: https://github.com/exponea/exponea-ios-sdk.git
-    :tag: 5.2.0
+    :tag: 5.3.0
   fast_float:
     :path: build/rndeps-facades/fast_float
   FBLazyVector:
@@ -2264,17 +2264,17 @@ EXTERNAL SOURCES:
 CHECKOUT OPTIONS:
   ExponeaSDK:
     :git: https://github.com/exponea/exponea-ios-sdk.git
-    :tag: 5.2.0
+    :tag: 5.3.0
   ExponeaSDK-Notifications:
     :git: https://github.com/exponea/exponea-ios-sdk.git
-    :tag: 5.2.0
+    :tag: 5.3.0
 
 SPEC CHECKSUMS:
   AnyCodable-FlightSchool: 9bf42632b5256c78710e2f4fb18ce78e89180883
   boost: 8502bfdc46e2804408af2e163049ece181009af4
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
-  ExponeaSDK: e27c2c58721927b72d3f3c9514c712299ddca483
-  ExponeaSDK-Notifications: 49e567892633e038d67a3a594da98e01e31a868e
+  ExponeaSDK: cb852b53d2df329614c53cf58b71c7e28fd6d46d
+  ExponeaSDK-Notifications: 16efbc945fd52668e388115289ec3d7dff510c5c
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
   FBLazyVector: 07cb4c5b92110c132f2bb73b908e87f35cbe0a19
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
@@ -2320,7 +2320,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: 50c4d7a1ff3f18413cbaf897c8b5ce46baa491b3
   React-microtasksnativemodule: 0207d6133274a7cbfc3d0dae326e3055c8cfcf9e
   React-mutationobservernativemodule: b97a67c29f724d18a92379e7390f24350acb433a
-  react-native-exponea-sdk: bf491d60d89ea3868ee8feac1caf5f3cc1ca78a2
+  react-native-exponea-sdk: d7ca62a3a33003d8ed5c20b97dec1ce1e76efac5
   react-native-safe-area-context: b1c9f15a36e597e9cef4c5526e209ef2645bc2e0
   React-NativeModulesApple: 8cfb2f308f48c48068c96b932e7f0e4297c23342
   React-networking: 3325cf73ecbdaacab0da91260b094baf36061a56
@@ -2366,6 +2366,6 @@ SPEC CHECKSUMS:
   SwiftSoup: 959c9ac70d7053fbf476341bfac90ab228523f2a
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: 57f34f55dde5dc4161f49cecfdfe43233ea22fd8
+PODFILE CHECKSUM: 346f0d7d986f0fb643c71e733c726242c77dbd5d
 
 COCOAPODS: 1.17.0

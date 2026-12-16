@@ -142,6 +142,18 @@ This section provides helpful pointers for troubleshooting in-app message issues
 > 👍 Set Verbose Log Level
 > The SDK logs a lot of information in at `VERBOSE` level while loading in-app messages. When troubleshooting in-app message issues, ensure to set the SDK's log level (see [Initial setup for React Native SDK](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-setup#log-level)) at least to `VERBOSE`.
 
+### Catalog loading and delivery
+
+By default, the SDK loads the in-app message catalog from the mobile bundle (`bundle-android.json` on Android, `bundle-ios.json` on iOS). Catalog entries contain only what the SDK needs to select a message: trigger, date filter, frequency, priority, delay, and timeout. They include no content and aren't filtered by audience, so the catalog lists all in-app messages in the project.
+
+When an event matches a message, the SDK requests the message's personalized content from the `inappmessages` endpoint with the message ID in `message_ids`. The server applies the audience filter and A/B test at that moment. If it returns no message, the current customer isn't eligible and the SDK tries the next matching message. The SDK keeps loaded content in memory until the next catalog load. It shows a message only if its content and resources, such as images, are ready within 10 seconds of the triggering event.
+
+Without a network connection, the SDK can't request content, so it can't show a message whose content isn't loaded yet. Earlier SDK versions downloaded all in-app messages with their content and could show them without a network connection. To keep that behavior, set [`inAppMessagesOfflineEnabled`](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-configuration) to `true`.
+
+If the bundle is unreachable or doesn't provide the catalog, the SDK falls back to a full fetch (`inappmessages?compatibility=3` without `message_ids`). This request returns all in-app messages targeted at the current customer, with content. The SDK always uses the full fetch when `inAppMessagesOfflineEnabled` is `true`.
+
+To diagnose catalog behavior, look for `Fetching in-app messages with content` and `is not served to the customer` in the [logs](#log-messages).
+
 ### In-app message not displayed
 
 When troubleshooting why an in-app message did not display on your device, always first make sure that the in-app message was preloaded to the device, then troubleshoot message display.
@@ -161,7 +173,9 @@ When troubleshooting why an in-app message did not display on your device, alway
 
 > ❗️
 >
-> Invoking `Plugin.anonymize` triggers fetching in-app messages immediately but `Exponea.identifyCustomer` needs to be flushed to the backend successfully first. This is because the backend must know the customer so it can assign the in-app messages with matching audience. If you have set [Data flushing for React Native SDK](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-data-flushing#flushing-modes) to anything other then `FlushMode.immediate`, you must call `Exponea.flushData()` to finalize the `identifyCustomer` process and trigger an in-app messages fetch.
+> When you call `Exponea.anonymize`, the SDK fetches in-app messages immediately. When you call `Exponea.identifyCustomer`, the SDK must first flush the call to the backend successfully. The backend must know the customer to assign in-app messages with a matching audience.
+>
+> If you've set a [flush mode](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-data-flushing#flushing-modes) other than `FlushMode.immediate`, call `Exponea.flushData()` to finalize the `identifyCustomer` process and trigger an in-app message fetch.
 
 #### Troubleshoot in-app message display issues
 

@@ -118,6 +118,8 @@ class InAppContentBlocksPlaceholder(context: Context?) : LinearLayout(context) {
     private var currentPlaceholderInstance: InAppContentBlockPlaceholderView? = null
 
     private var sizeChangedListener: ((Int, Int) -> Unit)? = null
+    // Last size sent to the listener; cleared with the placeholder instance so a new one always reports.
+    private var lastReportedSize: Pair<Int, Int>? = null
     private var inAppContentBlockEventListener: (
         (String, String, InAppContentBlock?, InAppContentBlockAction?, String?) -> Unit
         )? = null
@@ -133,6 +135,7 @@ class InAppContentBlocksPlaceholder(context: Context?) : LinearLayout(context) {
             return
         }
         currentPlaceholderId = newPlaceholderId
+        lastReportedSize = null
         if (newPlaceholderId == null) {
             currentPlaceholderInstance = null
             currentOriginalBehavior = null
@@ -213,9 +216,33 @@ class InAppContentBlocksPlaceholder(context: Context?) : LinearLayout(context) {
     }
 
     private fun registerContentLoadedListeners(target: InAppContentBlockPlaceholderView) {
-        target.setOnContentReadyListener { _ ->
-            sizeChangedListener?.invoke(target.width, target.height)
+        target.setOnContentReadyListener { contentLoaded ->
+            // Without content the native view hides itself. A hidden view is not laid out again, so it
+            // keeps the height of its last content and the height listener below stays silent.
+            notifySizeChanged(target.width, if (contentLoaded) target.height else 0)
         }
+        // Content-ready is not tied to the layout pass. When it arrives first, the height read above is
+        // still the old one, and the layout that follows reports the real height here.
+        target.setOnHeightUpdateListener { height ->
+            notifySizeChanged(target.width, height)
+        }
+    }
+
+    private fun notifySizeChanged(width: Int, height: Int) {
+        val size = Pair(width, height)
+        if (size == lastReportedSize) {
+            return
+        }
+        lastReportedSize = size
+        sizeChangedListener?.invoke(width, height)
+    }
+
+    // React Native lays this view out with the height that JS applied last. The native view inside is
+    // measured without a height limit, so the height it reports is always the height of its content
+    // and never a height it was just given.
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(measuredWidth, resolveSize(measuredHeight, heightMeasureSpec))
     }
 
     private val measureAndLayout = Runnable {

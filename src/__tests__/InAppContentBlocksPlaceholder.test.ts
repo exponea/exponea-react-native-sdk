@@ -5,11 +5,12 @@ jest.mock('../InAppContentBlocksPlaceholderNativeComponent', () => ({
 
 jest.mock('react', () => ({
   ...jest.requireActual<typeof import('react')>('react'),
-  useState: (initial: unknown) => [initial, jest.fn()],
+  useState: (initial: unknown) => [initial, mockSetState],
   useCallback: (callback: unknown) => callback,
 }));
 
 import type React from 'react';
+import { PixelRatio } from 'react-native';
 import InAppContentBlocksPlaceholder, {
   type InAppContentBlocksPlaceholderProps,
 } from '../InAppContentBlocksPlaceholder';
@@ -18,6 +19,7 @@ import type {
   InAppContentBlockAction,
 } from '../NativeExponea';
 
+const mockSetState = jest.fn();
 const block: InAppContentBlock = {
   id: 'offer',
   name: 'Offer',
@@ -34,7 +36,57 @@ type NativeProps = {
   onInAppContentBlockEvent: (event: {
     nativeEvent: Record<string, unknown>;
   }) => void;
+  onDimensChanged: (event: { nativeEvent: Record<string, unknown> }) => void;
 };
+
+describe('InAppContentBlocksPlaceholder onDimensChanged', () => {
+  type Dims = { width: number; height: number };
+
+  // The state update the component makes when native reports the given height.
+  function updateFor(height: number): (current: Dims) => Dims {
+    const view = renderPlaceholder();
+    view.props.onDimensChanged({ nativeEvent: { width: 320, height } });
+    return mockSetState.mock.lastCall?.[0] as (current: Dims) => Dims;
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('keeps the current state when the same height is reported again', () => {
+    const current = { width: 320, height: 96 };
+
+    expect(updateFor(96)(current)).toBe(current);
+  });
+
+  test.each([
+    ['the first height', 0, 96],
+    ['a taller block', 96, 140],
+    ['a shorter block', 140, 96],
+    ['no content', 96, 0],
+  ])(
+    'applies %s',
+    (_name: string, currentHeight: number, reportedHeight: number) => {
+      const update = updateFor(reportedHeight);
+
+      expect(update({ width: 320, height: currentHeight })).toEqual({
+        width: 320,
+        height: reportedHeight,
+      });
+    }
+  );
+
+  // One pixel is 0.38 dp at 420 dpi; it is still a change of the native height.
+  test('applies a change of one pixel on a dense display', () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
+    const current = { width: 320, height: 252 / 2.625 };
+
+    expect(updateFor(253 / 2.625)(current)).toEqual({
+      width: 320,
+      height: 253 / 2.625,
+    });
+  });
+});
 
 // Mocked hooks allow testing wrapper dispatch, not mounting or rerender behavior.
 function renderPlaceholder(

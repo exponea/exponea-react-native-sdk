@@ -74,7 +74,8 @@ class ContentBlockCarouselViewManager :
 
     override fun setScrollDelay(view: ContentBlockCarouselViewProxy, value: Int) {
         view.tag = (view.tag as? MutableMap<String, Any?> ?: mutableMapOf()).apply {
-            put("scrollDelay", value)
+            // Negative = not set by JS (spec default -1), so the native default applies.
+            if (value >= 0) put("scrollDelay", value) else remove("scrollDelay")
         }
         recreateCarouselIfReady(view)
     }

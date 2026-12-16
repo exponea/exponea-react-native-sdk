@@ -10,6 +10,15 @@ class SegmentationDataCallback {
   }
 }
 
+const LogLevel = {
+  OFF: 'OFF',
+  ERROR: 'ERROR',
+  WARN: 'WARN',
+  INFO: 'INFO',
+  DBG: 'DBG',
+  VERBOSE: 'VERBOSE',
+};
+
 const Exponea = {
   isConfigured: () => Promise.resolve(false),
   setLogLevel: noop,
@@ -33,6 +42,7 @@ const Exponea = {
   fetchRecommendations: async () => [],
   AppInboxButton: (props) => React.createElement('AppInboxButton', props),
   SegmentationDataCallback,
+  LogLevel,
 };
 
 module.exports = {

@@ -11,6 +11,8 @@ export const AvailableAutomationIds = {
   AUTH_REGISTERED_ID: 'fld_auth_registered_id',
   AUTH_API_URL: 'fld_auth_api_url',
   AUTH_APPLICATION_ID: 'fld_auth_application_id',
+  // React Native only: the Android example app has no control for this flag.
+  AUTH_IN_APP_MESSAGES_OFFLINE: 'sw_auth_in_app_messages_offline',
   AUTH_START: 'btn_auth_start',
   AUTH_CLEAR_LOCAL_DATA: 'btn_auth_clear_local_data',
 

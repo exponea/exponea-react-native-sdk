@@ -60,4 +60,46 @@ final class ConfigurationParserTests: XCTestCase {
 
         XCTAssertThrowsError(try ConfigurationParser(configMap).parseConfiguration())
     }
+
+    func testParseConfigurationPassesInAppMessagesOfflineEnabled() throws {
+        let configMap: NSDictionary = [
+            "integrationConfig": [
+                "projectToken": "mock-project-token",
+                "authorizationToken": "mock-authorization-token"
+            ],
+            "inAppMessagesOfflineEnabled": true
+        ]
+
+        let configuration = try ConfigurationParser(configMap).parseConfiguration()
+
+        XCTAssertTrue(configuration.inAppMessagesOfflineEnabled)
+    }
+
+    func testParseConfigurationKeepsInAppMessagesOfflineDisabledWhenOmitted() throws {
+        let configMap: NSDictionary = [
+            "integrationConfig": [
+                "streamId": "mock-stream-id"
+            ]
+        ]
+
+        let configuration = try ConfigurationParser(configMap).parseConfiguration()
+
+        XCTAssertFalse(configuration.inAppMessagesOfflineEnabled)
+    }
+
+    func testParseConfigurationRejectsNonBooleanInAppMessagesOfflineEnabled() {
+        let configMap: NSDictionary = [
+            "integrationConfig": [
+                "streamId": "mock-stream-id"
+            ],
+            "inAppMessagesOfflineEnabled": "true"
+        ]
+
+        XCTAssertThrowsError(try ConfigurationParser(configMap).parseConfiguration()) { error in
+            guard case ExponeaDataError.invalidType(for: let property) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+            XCTAssertEqual(property, "inAppMessagesOfflineEnabled")
+        }
+    }
 }

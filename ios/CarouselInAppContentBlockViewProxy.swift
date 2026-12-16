@@ -30,6 +30,12 @@ public class CarouselInAppContentBlockViewProxy: UIView, DefaultContentBlockCaro
     private var placeholderId: String?
     private var maxMessagesCount: Int?
     private var scrollDelay: TimeInterval?
+    // The native height calculator ignores changes below one point while a page is shown,
+    // but starts over on every page. The same limit, in points as in the native SDK, is kept
+    // across pages here.
+    private static let minimumHeightChange: CGFloat = 1
+    // Last height sent to JS; cleared with the carousel instance so a new one always reports.
+    private var lastEmittedHeight: CGFloat?
 
     public var overrideDefaultBehavior: Bool = false
     public var trackActions: Bool = true
@@ -248,6 +254,7 @@ public class CarouselInAppContentBlockViewProxy: UIView, DefaultContentBlockCaro
         bridgedContentSelector.cancelPendingRequests()
         currentCarouselInstance?.release()
         currentCarouselInstance = nil
+        lastEmittedHeight = nil
         self.subviews.forEach { $0.removeFromSuperview() }
     }
 
@@ -255,7 +262,11 @@ public class CarouselInAppContentBlockViewProxy: UIView, DefaultContentBlockCaro
         // emitDimensChanged triggers a React Native layout pass — must be on the main thread.
         let w = Double(width), h = Double(height)
         onMain { [weak self] in
-            self?.eventEmitter?.emitDimensChanged(width: w, height: h)
+            guard let self else { return }
+            // The native carousel reports the height for every page it shows; forward changes only.
+            if let last = self.lastEmittedHeight, abs(last - height) < Self.minimumHeightChange { return }
+            self.lastEmittedHeight = height
+            self.eventEmitter?.emitDimensChanged(width: w, height: h)
         }
     }
 

@@ -199,6 +199,7 @@ test('Configuration type accepts all fields with ProjectConfig (type check)', ()
     },
     manualSessionAutoClose: true,
     regenerateDeviceIdOnAnonymize: true,
+    inAppMessagesOfflineEnabled: true,
   };
 
   expect(config.integrationConfig).toEqual({
@@ -215,6 +216,7 @@ test('Configuration type accepts all fields with ProjectConfig (type check)', ()
   expect(config.allowDefaultCustomerProperties).toBe(false);
   expect(config.manualSessionAutoClose).toBe(true);
   expect(config.regenerateDeviceIdOnAnonymize).toBe(true);
+  expect(config.inAppMessagesOfflineEnabled).toBe(true);
   expect(config.android).toEqual({
     automaticPushNotifications: true,
     pushIcon: 12345,
@@ -271,6 +273,7 @@ test('Configuration type accepts all fields with StreamConfig (type check)', () 
     },
     manualSessionAutoClose: true,
     regenerateDeviceIdOnAnonymize: true,
+    inAppMessagesOfflineEnabled: true,
   };
 
   expect(config.integrationConfig).toEqual({
@@ -286,6 +289,7 @@ test('Configuration type accepts all fields with StreamConfig (type check)', () 
   expect(config.allowDefaultCustomerProperties).toBe(false);
   expect(config.manualSessionAutoClose).toBe(true);
   expect(config.regenerateDeviceIdOnAnonymize).toBe(true);
+  expect(config.inAppMessagesOfflineEnabled).toBe(true);
   expect(config.android).toEqual({
     automaticPushNotifications: true,
     pushIcon: 12345,
@@ -335,6 +339,41 @@ test('configure passes StreamConfig integrationConfig as nested to native', asyn
     streamId: STREAM_ID,
     baseUrl: STREAM_BASE_URL,
   });
+});
+
+test('configure passes inAppMessagesOfflineEnabled to native with ProjectConfig', async () => {
+  await Exponea.configure({
+    integrationConfig: {
+      projectToken: PROJECT_TOKEN,
+      authorizationToken: AUTH_TOKEN,
+    },
+    inAppMessagesOfflineEnabled: true,
+  });
+
+  const called = mockConfigure.mock.lastCall![0] as any;
+  expect(called.inAppMessagesOfflineEnabled).toBe(true);
+});
+
+test('configure passes inAppMessagesOfflineEnabled to native with StreamConfig', async () => {
+  await Exponea.configure({
+    integrationConfig: { streamId: STREAM_ID },
+    inAppMessagesOfflineEnabled: true,
+  });
+
+  const called = mockConfigure.mock.lastCall![0] as any;
+  expect(called.inAppMessagesOfflineEnabled).toBe(true);
+});
+
+test('configure does not add inAppMessagesOfflineEnabled when it is not set', async () => {
+  await Exponea.configure({
+    integrationConfig: {
+      projectToken: PROJECT_TOKEN,
+      authorizationToken: AUTH_TOKEN,
+    },
+  });
+
+  const called = mockConfigure.mock.lastCall![0] as any;
+  expect(called).not.toHaveProperty('inAppMessagesOfflineEnabled');
 });
 
 test('configure wraps legacy projectToken/authorizationToken into integrationConfig for native', async () => {

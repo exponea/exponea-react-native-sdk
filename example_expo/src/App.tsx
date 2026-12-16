@@ -64,6 +64,7 @@ export interface ProjectConfigParams {
   advancedAuthKey: string;
   registeredId?: string;
   applicationId: string;
+  inAppMessagesOfflineEnabled: boolean;
 }
 
 export interface StreamConfigParams {
@@ -74,12 +75,14 @@ export interface StreamConfigParams {
   jwtSecret: string;
   registeredId?: string;
   applicationId: string;
+  inAppMessagesOfflineEnabled: boolean;
 }
 
 export interface SubConfig {
   pushTokenTrackingFrequency?: PushTokenTrackingFrequency;
   applicationId?: string;
   regenerateDeviceIdOnAnonymize?: boolean;
+  inAppMessagesOfflineEnabled?: boolean;
 }
 
 export const AppStateContext = React.createContext<{
@@ -437,6 +440,7 @@ export default function App(): React.ReactElement {
         },
         manualSessionAutoClose: true,
         applicationId: params.applicationId,
+        inAppMessagesOfflineEnabled: params.inAppMessagesOfflineEnabled,
       };
     } else {
       if (params.jwtKeyId && params.jwtSecret) {
@@ -458,6 +462,7 @@ export default function App(): React.ReactElement {
         },
         manualSessionAutoClose: true,
         applicationId: params.applicationId,
+        inAppMessagesOfflineEnabled: params.inAppMessagesOfflineEnabled,
       };
     }
     if (params.registeredId) {
@@ -483,6 +488,7 @@ export default function App(): React.ReactElement {
         configuration.regenerateDeviceIdOnAnonymize,
       applicationId: configuration.applicationId,
       pushTokenTrackingFrequency: configuration.pushTokenTrackingFrequency,
+      inAppMessagesOfflineEnabled: configuration.inAppMessagesOfflineEnabled,
     });
 
     try {

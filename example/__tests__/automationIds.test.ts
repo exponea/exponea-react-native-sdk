@@ -139,9 +139,28 @@ const EXPECTED_ANDROID_IDS = {
   IDENTIFY_CANCEL: 'btn_identify_cancel',
 } as const;
 
+// Controls that the Android example app does not have.
+const EXPECTED_REACT_NATIVE_ONLY_IDS = {
+  AUTH_IN_APP_MESSAGES_OFFLINE: 'sw_auth_in_app_messages_offline',
+} as const;
+
+const EXPECTED_IDS = {
+  ...EXPECTED_ANDROID_IDS,
+  ...EXPECTED_REACT_NATIVE_ONLY_IDS,
+} as const;
+
 describe('AutomationIds', () => {
-  test('matches Android automation id names and values', () => {
-    expect(AutomationIds).toEqual(EXPECTED_ANDROID_IDS);
+  test('matches Android automation id names and values, plus the React Native only ids', () => {
+    expect(AutomationIds).toEqual(EXPECTED_IDS);
+  });
+
+  test('React Native only ids are implemented controls with names Android does not use', () => {
+    const androidNames = Object.keys(EXPECTED_ANDROID_IDS);
+
+    for (const name of Object.keys(EXPECTED_REACT_NATIVE_ONLY_IDS)) {
+      expect(androidNames).not.toContain(name);
+      expect(Object.keys(AvailableAutomationIds)).toContain(name);
+    }
   });
 
   test('available ids and gaps form a complete partition', () => {
@@ -151,7 +170,7 @@ describe('AutomationIds', () => {
 
     expect(overlap).toEqual([]);
     expect([...availableNames, ...gapNames].sort()).toEqual(
-      Object.keys(EXPECTED_ANDROID_IDS).sort()
+      Object.keys(EXPECTED_IDS).sort()
     );
   });
 

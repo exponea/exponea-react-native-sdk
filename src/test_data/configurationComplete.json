@@ -43,5 +43,6 @@
     "appGroup": "mock-app-group"
   },
   "manualSessionAutoClose": true,
-  "regenerateDeviceIdOnAnonymize": true
+  "regenerateDeviceIdOnAnonymize": true,
+  "inAppMessagesOfflineEnabled": true
 }

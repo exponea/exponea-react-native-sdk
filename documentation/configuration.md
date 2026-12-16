@@ -169,6 +169,14 @@ The following parameters are specified in an `Configuration` object. Refer to [s
   - Set this to `true` when your privacy requirements call for a sign-out flow that produces two unlinkable customer profiles. The default (`false`) preserves the existing behaviour where `device_id` persists across `anonymize()` calls.
   - Default value: `false`
 
+- `inAppMessagesOfflineEnabled`
+
+  - If `true`, the SDK loads all in-app messages, including their content, in one request instead of the in-app message catalog. It also preloads their images and fonts. Once loaded, messages can show without a network connection.
+  - If `false` (default), the SDK loads the catalog, which contains no message content. When an event triggers a message, the SDK requests that message's content. Without a network connection, the SDK can't show a message whose content isn't loaded yet. For details, see [Catalog loading and delivery](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-in-app-messages#catalog-loading-and-delivery).
+  - Enabling this option downloads more data than the catalog does. With the catalog, the SDK requests content only for a message that's about to be shown.
+  - Earlier SDK versions always loaded all in-app messages with their content. Set this to `true` to keep that behavior.
+  - Default value: `false`
+
 - `android`
 
   - `AndroidConfiguration` object containing [Android-specific configuration parameters](#android-specific-configuration-parameters).

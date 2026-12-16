@@ -76,6 +76,8 @@ interface BaseConfiguration {
   applicationId?: string;
   /** If true, a new device ID is generated when anonymize() is called. Defaults to false to preserve existing behavior. */
   regenerateDeviceIdOnAnonymize?: boolean;
+  /** If true, the SDK loads all in-app messages with their content in one request instead of the in-app message catalog, so they can be shown without a network connection once loaded. Defaults to false, where content is requested only for a message that is about to be shown. */
+  inAppMessagesOfflineEnabled?: boolean;
 }
 
 type Configuration = BaseConfiguration &

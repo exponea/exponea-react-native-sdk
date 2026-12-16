@@ -170,7 +170,8 @@ public class ConfigurationParser {
             advancedAuthEnabled: streamSettings != nil ? nil : try parseAdvancedAuthEnabled(),
             manualSessionAutoClose: try parseManualSessionAutoClose(),
             applicationID: try parseApplicationId(),
-            regenerateDeviceIdOnAnonymize: try parseRegenerateDeviceIdOnAnonymize()
+            regenerateDeviceIdOnAnonymize: try parseRegenerateDeviceIdOnAnonymize(),
+            inAppMessagesOfflineEnabled: try dictionary.getOptionalSafely(property: "inAppMessagesOfflineEnabled")
         )
     }
 }

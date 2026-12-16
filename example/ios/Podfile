@@ -21,7 +21,7 @@ end
 target 'ExponeaExample' do
   # Declared before autolinking (which skips already-declared pods) to enable the SDK unit tests in ios/Tests
   pod 'react-native-exponea-sdk', :path => '../..', :testspecs => ['Tests']
-  pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+  pod 'ExponeaSDK', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
 
   config = use_native_modules!
 
@@ -62,9 +62,9 @@ target 'ExponeaExample' do
 end
 
 target 'ExampleNotificationService' do
-  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
 end
 
 target 'ExampleNotificationContent' do
-  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.2.0'
+  pod 'ExponeaSDK-Notifications', :git => 'https://github.com/exponea/exponea-ios-sdk.git', :tag => '5.3.0'
 end
