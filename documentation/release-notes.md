@@ -13,6 +13,29 @@ content:
 >
 > Refer to the [React Native SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update) for details on updating to the next major version.
 
+## Release Notes for 4.5.0
+
+#### December 17, 2026
+
+- Changed:
+  - Updates the native Android SDK to version 5.6.0.
+  - Updates the native iOS SDK to version 5.3.0. In bare React Native apps, change the `:tag` to `5.3.0` on the `ExponeaSDK` line and on every `ExponeaSDK-Notifications` line in your `Podfile`. Then run `pod install`. Expo apps get the change from the config plugin when they run `expo prebuild`. For details, see [SDK version update](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-to-version-450-or-higher).
+  - Changes how the SDK loads in-app messages. For details, see the [SDK version update guide](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update#update-to-version-450-or-higher).
+  - Loads in-app messages from a catalog that has no content. When an event triggers a message, the SDK requests its content, and the server applies the audience filter and A/B test at that moment. This reduces the data downloaded up front.
+  - Doesn't show a message whose content isn't loaded yet when there's no network connection. To keep the previous behavior, set `inAppMessagesOfflineEnabled` to `true` in the configuration.
+  - Returns a cached App Inbox message from `fetchAppInboxItem` on Android without a network request, including when the device is offline.
+  - Stops exporting the push notification tracking activities on Android, so other apps can no longer start them.
+- Added:
+  - Adds the `inAppMessagesOfflineEnabled` configuration parameter (default `false`). Set it to `true` to load all in-app messages for the current customer with their content up front. The SDK can then show them without a network connection, as in earlier versions. For details, see [Configuration](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-configuration).
+  - Adds a section on catalog loading and delivery to the [in-app messages](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-in-app-messages#catalog-loading-and-delivery) documentation.
+  - Adds an `In-app messages offline mode` switch to the example apps.
+- Fixed:
+  - Fixes `InAppContentBlocksPlaceholder` on Android sometimes staying collapsed, with zero height, after its content loaded.
+  - Fixes `ContentBlockCarouselView` on iOS re-rendering every time the carousel moved to another content block, even when its height didn't change. In debug builds, this could crash the app while the user scrolled. `ContentBlockCarouselView` and `InAppContentBlocksPlaceholder` now re-render only when the reported height changes.
+  - Fixes `scrollDelay={0}` not turning off automatic scrolling in `ContentBlockCarouselView` on iOS.
+  - Includes the fixes from the native Android SDK 5.6.0 update. For details, see the [Android SDK release notes](https://documentation.bloomreach.com/engagement/docs/android-sdk-release-notes).
+  - Includes the fixes from the native iOS SDK 5.3.0 update. For details, see the [iOS SDK release notes](https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes).
+
 ## Release Notes for 4.4.0
 
 #### December 07, 2026
@@ -22,14 +45,12 @@ content:
   - Installs the native iOS SDK from its GitHub repository instead of CocoaPods trunk. CocoaPods trunk became read-only on December 2, 2026, and native iOS SDK 5.1.0 is the last version published there. Your app keeps using CocoaPods.
   - Requires `Podfile` changes in bare React Native apps. Add the `ExponeaSDK` pod to the app target of your `Podfile` with `:git` and `:tag`. Change the `ExponeaSDK-Notifications` pod in your notification extension targets to the same form. Then run `pod update ExponeaSDK ExponeaSDK-Notifications` once. Expo apps get the change from the config plugin when they run `expo prebuild`. For details, see [SDK version update](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-version-update).
   - Updates the setup, iOS push notifications, Expo, and version update guides for the new `Podfile` lines.
-
 - Added:
   - Adds support for React Native 0.88, so the SDK is compatible with React Native 0.83.0 to 0.88.x.
   - Adds experimental support for Expo SDK 58 development builds, in addition to Expo SDK 57. The config plugin supports the `SceneDelegate` that Expo SDK 58 generates and forwards universal links through it. For details, see [Expo support](https://documentation.bloomreach.com/engagement/docs/react-native-sdk-expo).
   - Adds a warning during `pod install` when the `Podfile` doesn't install the native iOS SDK pods from GitHub, or installs them at a version other than the one this SDK release requires. The warning prints the lines to use.
   - Makes the Expo config plugin update existing native iOS SDK pod lines to the required version when you run `expo prebuild --no-clean`.
   - Updates the example apps to React Native 0.88.1 and Expo SDK 58.
-
 - Fixed:
   - Fixes a CocoaPods dependency conflict with libraries that require a newer `AnyCodable-FlightSchool`. The SDK now accepts versions from 0.4 up to, but not including, 1.0.
   - Includes the iOS fixes from the native iOS SDK 5.2.0 update. For details, see the [iOS SDK release notes](https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes).

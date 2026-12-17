@@ -1353,7 +1353,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-exponea-sdk (4.4.0):
+  - react-native-exponea-sdk (4.5.0):
     - AnyCodable-FlightSchool (~> 0.4)
     - ExponeaSDK (= 5.3.0)
     - hermes-engine
@@ -1378,7 +1378,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-exponea-sdk/Tests (4.4.0):
+  - react-native-exponea-sdk/Tests (4.5.0):
     - AnyCodable-FlightSchool (~> 0.4)
     - ExponeaSDK (= 5.3.0)
     - hermes-engine
@@ -2320,7 +2320,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: 50c4d7a1ff3f18413cbaf897c8b5ce46baa491b3
   React-microtasksnativemodule: 0207d6133274a7cbfc3d0dae326e3055c8cfcf9e
   React-mutationobservernativemodule: b97a67c29f724d18a92379e7390f24350acb433a
-  react-native-exponea-sdk: d7ca62a3a33003d8ed5c20b97dec1ce1e76efac5
+  react-native-exponea-sdk: 53aafa194f7a05aaea39e2640a3e31d5356fd363
   react-native-safe-area-context: b1c9f15a36e597e9cef4c5526e209ef2645bc2e0
   React-NativeModulesApple: 8cfb2f308f48c48068c96b932e7f0e4297c23342
   React-networking: 3325cf73ecbdaacab0da91260b094baf36061a56

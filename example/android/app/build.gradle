@@ -92,8 +92,8 @@ android {
         applicationId = "com.exponea.sdk.example"
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = 37
-        versionName = "4.4.0"
+        versionCode = 38
+        versionName = "4.5.0"
     }
     signingConfigs {
         debug {
